@@ -107,7 +107,8 @@ impl Links {
 /// The view the mark of element `id` opens, and how the mark is drawn. None for what is no such mark.
 fn opened(m: &Model, id: Id) -> Option<(Mark, Id)> {
     match m.elements.get(id)? {
-        Element::Section(_) => Some((Mark::Section, id)),
+        // A reference section opens the section it refers to.
+        Element::Section(_) => Some((Mark::Section, m.section_opened(id)?)),
         Element::Elevation(_) => Some((Mark::Elevation, id)),
         // A reference callout opens the drafting view it refers to.
         Element::DetailView(v) => Some((Mark::Callout, v.target.map_or(Some(id), |t| m.elements.id(t))?)),
@@ -267,6 +268,15 @@ mod tests {
         assert!((at.0 - (corner.0 - ROOM)).abs() < 0.5 && (at.1 - (297.0 - corner.1 - ROOM)).abs() < 0.5, "{at:?}, not by {corner:?}");
         // A section's sheet has no mark that opens another.
         assert!(file[1].is_empty(), "{:?}", file[1]);
+    }
+
+    #[test]
+    fn a_reference_sections_mark_goes_to_the_section_it_refers_to() {
+        let mut s = project();
+        s.script(r#"section {"target": "Cut", "start": [-2000, 4500], "end": [10000, 4500]}"#).unwrap();
+        let file = pages(&[sheet(&s, "A101"), sheet(&s, "A102")], &PageSetup::default());
+        // Both ends of both marks, to one place.
+        assert!(file[0].len() == 4 && file[0].iter().all(|l| (l.page, l.at) == (1, file[0][0].at)), "{:?}", file[0]);
     }
 
     #[test]
