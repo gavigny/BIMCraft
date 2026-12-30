@@ -71,7 +71,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with: {key: qa-framing-ui, cache-on-failure: true}
       - name: Exercise the floor selection and clearing offsets before capturing the window
-        run: cargo +stable test --locked --no-fail-fast --config ci/fast-build.toml -p bimcraft-ui-egui --lib -- tests::framing_beams::
+        run: cargo +stable test --locked --no-fail-fast --config ci/fast-build.toml -p bimcraft-ui-egui --lib -- tests::framing_beams
       - name: Draw
         env: {CAPTURES_PR: "${{ github.workspace }}/results"}
         run: |
@@ -83,4 +83,4 @@ jobs:
         if: always()
         with: {name: window-after, path: results/, retention-days: 10}
       - if: always()
-        run: cargo +stable test --locked --no-fail-fast --config ci/fast-build.toml -p bimcraft-ui-egui --lib -- framing contour:: --skip captures_framing
+        run: cargo +stable test --locked --no-fail-fast --config ci/fast-build.toml -p bimcraft-ui-egui --lib -- framing tests::contour --skip captures_framing
