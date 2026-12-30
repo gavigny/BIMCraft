@@ -2465,6 +2465,7 @@ fn framing_groups(on: On) -> &'static [&'static str] {
         On::Walls => &["Construction", "Walls", msg!("Wall Openings"), msg!("Wall Joins"), "Materials and Finishes", "Sections", "Other"],
         On::Floors => &["Construction", msg!("Floors"), "Materials and Finishes", "Sections", "Other"],
         On::Roofs => &["Construction", msg!("Roofs"), "Materials and Finishes", "Sections", "Other"],
+        On::Contours => &["Construction", "Materials and Finishes", "Sections"],
     }
 }
 
@@ -2631,7 +2632,7 @@ impl FramingRows {
         }
     }
 
-    /// Walls, Floors and Roofs, over the list: what the settings and the picture under them are for.
+    /// Walls, Floors, Roofs and Drawn Contours, over the list: what the settings and the picture under them are for.
     fn tabs(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
             ui.label(RichText::new(t(msg!("Settings for:"))).color(pal().muted));
@@ -2650,8 +2651,8 @@ impl FramingRows {
 
     /// Its rows under `group`.
     fn rows(&mut self, tb: &mut typeprops::Table, group: &str, materials: &[String], units: Units) {
-        for ((g, _, _, label, kind), typed) in FRAMING_FIELDS.iter().zip(&mut self.typed) {
-            if framing_group(g, group) {
+        for ((g, key, _, label, kind), typed) in FRAMING_FIELDS.iter().zip(&mut self.typed) {
+            if framing_group(g, group) && self.on.takes(key) {
                 tb.text(t(label), typed, if matches!(kind, Typed::Count | Typed::Text) { "" } else { units.name() });
             }
         }
@@ -8559,11 +8560,11 @@ impl BimApp {
                     // A rule opened from here shows what the systems of this type frame.
                     if let Some(f) = &mut over.framing {
                         let of = m.elements.values().find_map(|e| match e {
-                            Element::FramingSystem(sys) if sys.type_name == d.name => Some(sys.kind),
+                            Element::FramingSystem(sys) if sys.type_name == d.name => Some(On::of_system(m, sys)),
                             _ => None,
                         });
-                        let of = of.or_else(|| m.types.framing_system.get(&d.name).map(|t| t.kind));
-                        f.on = of.map_or(On::Floors, On::of_system);
+                        let of = of.or_else(|| m.types.framing_system.get(&d.name).map(|t| On::of_kind(t.kind)));
+                        f.on = of.unwrap_or(On::Contours);
                     }
                     over.back = Some(Box::new(d));
                     over

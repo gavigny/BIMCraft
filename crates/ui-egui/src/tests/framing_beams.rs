@@ -231,12 +231,40 @@ fn a_framing_rules_window_shows_the_settings_of_what_it_frames() {
     press_near(&mut h, "Roofs", "Settings for:");
     assert_eq!(on(&h), Some(On::Roofs));
     assert!(has(&h, "Lap at Supports") && has(&h, "Ridge Board") && !has(&h, "Kings") && !has(&h, "Joists Under Partitions"));
+    // A framing system's contour takes joists at a spacing, and nothing round its openings.
+    press_near(&mut h, "Drawn Contours", "Settings for:");
+    assert_eq!(on(&h), Some(On::Contours));
+    for (label, there) in [
+        ("Spacing", true),
+        ("Depth", true),
+        ("Lap at Supports", false),
+        ("Trimmer and Header Plies", false),
+        ("Rim Joists and Eave Boards", false),
+        ("Species", false),
+        ("Stock Lengths", false),
+    ] {
+        assert_eq!(has(&h, label), there, "{label}");
+    }
+    press_near(&mut h, "Roofs", "Settings for:");
     // What a tab doesn't show is saved as it was.
     let was = h.state().session.model.types.framing[rule].clone();
     type_into(&mut h, "Lap at Supports", "230");
     press(&mut h, "OK");
     let now = h.state().session.model.types.framing[rule].clone();
     assert_eq!(now, bimcraft_core::framing::FramingType { lap: 230.0, ..was }, "{}", error(&h));
+}
+
+#[test]
+fn the_rule_of_a_system_drawn_as_a_contour_opens_on_contours() {
+    let (mut h, _) = selected(
+        r#"type {"category": "framing", "name": "Rule", "spacing": 600}
+type {"category": "framingsystem", "name": "Ruled", "framing_type": "Rule"}
+framing_system {"kind": "manual", "type": "Ruled", "outline": [[0, 0], [6000, 0], [6000, 4000], [0, 4000]], "generate": true}"#,
+    );
+    press(&mut h, "Edit Type");
+    press(&mut h, "Edit");
+    let on = h.state().type_dialog.as_ref().and_then(|d| d.framing.as_ref()).map(|f| f.on);
+    assert_eq!(on, Some(On::Contours));
 }
 
 /// What systems of beams look like in the window, for a person to look at: `BIMCRAFT_SHOTS=<folder>`.

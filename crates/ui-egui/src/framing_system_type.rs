@@ -230,7 +230,7 @@ impl SystemRows {
             name: self.framing_type.clone(),
             depth: rule.depth,
             section: vec![block(rule.thickness, rule.depth)],
-            grid: beams::Grid { width: rule.thickness, spacing: rule.spacing, layout: Layout::Start, direction: 0.0, set_back: 0.0 },
+            grid: beams::Grid { width: rule.thickness, spacing: rule.spacing, layout: rule.layout, direction: 0.0, set_back: 0.0 },
         })
     }
 

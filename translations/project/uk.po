@@ -425,8 +425,8 @@ msgid "Copper"
 msgstr "Мідь"
 
 #: crates/core/src/commands.rs:5383
-#: crates/core/src/commands.rs:31093
-#: crates/core/src/commands.rs:31342
+#: crates/core/src/commands.rs:31095
+#: crates/core/src/commands.rs:31344
 msgid "Copy"
 msgstr "Копіювати"
 
@@ -548,7 +548,7 @@ msgstr "Щільність"
 msgid "Department"
 msgstr "Підрозділ"
 
-#: crates/core/src/commands.rs:31137
+#: crates/core/src/commands.rs:31139
 msgid "Dependent"
 msgstr "Залежний"
 
@@ -575,7 +575,7 @@ msgid "Desk"
 msgstr "Письмовий стіл"
 
 #: crates/core/src/commands/rebar_detail.rs:163
-#: crates/core/src/commands.rs:30731
+#: crates/core/src/commands.rs:30733
 msgid "Detail"
 msgstr "Деталь"
 
@@ -662,7 +662,7 @@ msgstr "Подвійне навісне"
 msgid "Down Conductor"
 msgstr "Струмовідвід"
 
-#: crates/core/src/commands.rs:30802
+#: crates/core/src/commands.rs:30804
 msgid "Drafting"
 msgstr "Креслярський вид"
 
@@ -714,9 +714,9 @@ msgstr "Електрика: освітлення"
 msgid "Electrical Power"
 msgstr "Електрика: живлення"
 
-#: crates/core/src/commands.rs:30439
-#: crates/core/src/commands.rs:30471
-#: crates/core/src/commands.rs:39568
+#: crates/core/src/commands.rs:30441
+#: crates/core/src/commands.rs:30473
+#: crates/core/src/commands.rs:39570
 #: crates/core/src/schedule/lists.rs:23
 #: crates/core/src/site/colours.rs:51
 msgid "Elevation"
@@ -1345,7 +1345,7 @@ msgid "Membrane"
 msgstr "Мембрана"
 
 #: crates/core/src/commands.rs:9053
-#: crates/core/src/commands.rs:36653
+#: crates/core/src/commands.rs:36655
 #: crates/core/src/curtain.rs:336
 #: crates/core/src/family.rs:5737
 #: crates/core/src/model.rs:13727
@@ -2082,9 +2082,9 @@ msgstr "Стяжка"
 msgid "Seat Height"
 msgstr "Висота сидіння"
 
-#: crates/core/src/commands.rs:30273
-#: crates/core/src/commands.rs:30317
-#: crates/core/src/commands.rs:39567
+#: crates/core/src/commands.rs:30275
+#: crates/core/src/commands.rs:30319
+#: crates/core/src/commands.rs:39569
 #: crates/core/src/schedule/lists.rs:22
 #: crates/core/src/schedule.rs:2039
 #: crates/core/src/schedule.rs:2067
@@ -2552,7 +2552,7 @@ msgstr "Розмір блока"
 msgid "Unit Width"
 msgstr "Ширина блока"
 
-#: crates/core/src/commands.rs:31762
+#: crates/core/src/commands.rs:31764
 msgid "Unnamed"
 msgstr "Без назви"
 

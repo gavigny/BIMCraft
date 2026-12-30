@@ -27832,7 +27832,9 @@ fn auto_members(m: &Model, sys: &FramingSystem, system: Guid) -> (Vec<FramingMem
     let direction = crate::framing::beams::bearing(sys.rule.direction.as_deref()).unwrap_or(0.0);
     // The rule's Offset sets the first and last members back from the contour's edges, over the half a section they keep.
     let set_back = sys.rule.offset.unwrap_or(0.0).max(0.0);
-    let grid = crate::framing::beams::Grid { width, spacing, layout: crate::framing::Layout::Start, direction, set_back };
+    // Its Framing Rule says where the spacing is measured from, as it does in a wall, a floor or a roof.
+    let layout = sys.rule.framing_type.as_deref().and_then(|n| m.types.framing.get(n)).map(|t| t.layout).unwrap_or_default();
+    let grid = crate::framing::beams::Grid { width, spacing, layout, direction, set_back };
     let lines = match crate::framing::beams::lines(&poly, &holes, &grid) {
         Ok(lines) => lines,
         Err(e) => {

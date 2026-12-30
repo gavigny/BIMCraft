@@ -372,6 +372,35 @@ fn a_type_goes_from_a_framing_rule_to_beams_and_back() {
 }
 
 #[test]
+fn a_rule_lays_a_contours_joists_from_where_its_layout_measures() {
+    let mut s = project();
+    let square = json!([[0, 0], [6000, 0], [6000, 4000], [0, 4000]]);
+    let mut sys = None;
+    // 38 wide, the first and the last 19 in from the edges: 3962 between them, 962 more than three spacings.
+    for (layout, at) in [
+        ("start", [19.0, 1019.0, 2019.0, 3019.0, 3981.0]),
+        ("end", [19.0, 981.0, 1981.0, 2981.0, 3981.0]),
+        ("centre", [19.0, 500.0, 1500.0, 2500.0, 3500.0]),
+    ] {
+        run(&mut s, "type", json!({"category": "framing", "name": "Studs", "spacing": 1000, "thickness": 38, "layout": layout}));
+        run(&mut s, "type", json!({"category": "framingsystem", "name": "Ruled", "framing_type": "Studs"}));
+        let made = match sys {
+            None => run(&mut s, "framing_system", json!({"kind": "manual", "type": "Ruled", "outline": square, "generate": true})),
+            Some(id) => run(&mut s, "framing_system", json!({"id": id, "generate": true})),
+        };
+        sys = Some(id(&made));
+        let mut north: Vec<f64> = s
+            .model
+            .elements
+            .values()
+            .filter_map(|e| if let Element::FramingMember(mb) = e { Some((mb.start[1] * 10.0).round() / 10.0) } else { None })
+            .collect();
+        north.sort_by(f64::total_cmp);
+        assert_eq!(north[..5], at, "{layout}: {north:?}");
+    }
+}
+
+#[test]
 fn what_a_system_cant_lay_is_refused_with_what_to_do() {
     let mut s = project();
     run(&mut s, "type", json!({"category": "framing", "name": "Studs", "spacing": 400}));

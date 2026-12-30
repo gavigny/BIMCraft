@@ -455,12 +455,14 @@ the framing type. OK frames every wall of the type in one step. Beside
 Framing a button opens the framing type's own Type Properties (the wall type as picked applied first; OK frames the wall type
 with the framing type shown, a copy made there included), where every field is typed or picked (spacing, thickness, plates, blocking heights and
 stock lengths as lengths parted by commas, layout, corner and tee, rough allowances, kings, jacks, sill plates and material) and
-Duplicate and Rename work as for any type. One framing type frames walls, floors and roofs, so over the list its window has a tab
-for each (`framing_diagram::On`), and shows the settings, the roles of its sections and the picture of that one alone: Walls has
-Wall Openings and Wall Joins, Floors and Roofs each what builds them and what both share (Lap at Supports, Bridging Spacing,
-Trimmer and Header Plies). It opens on what it was opened from (a wall's, a floor's or a roof's type or Properties, or a Framing
-System type), else on what uses it, else on Walls (`On::of`); OK gives it to the type it was opened from, and what a tab leaves out
-is saved as it was. The headers are a table under Wall Openings (Up To, blank for any width; Header Depth;
+Duplicate and Rename work as for any type. One framing type frames walls, floors, roofs and the contours of framing systems, so over
+the list its window has a tab for each (`framing_diagram::On`), and shows the settings, the roles of its sections and the picture of
+that one alone: Walls has Wall Openings and Wall Joins, Floors and Roofs each what builds them and what both share (Lap at Supports,
+Bridging Spacing, Trimmer and Header Plies). Drawn Contours, a framing system with no framed floor under it, has only what a grid of
+joists takes (Spacing, Thickness, Depth, Layout, Material and a joist's section), its picture showing them cut at an opening with
+nothing round it, as they are laid. The window opens on what it was opened from (a wall's, a floor's or a roof's type or Properties,
+or a Framing System type), else on what uses it, else on Walls (`On::of`); OK gives it to the type it was opened from, and what a tab
+leaves out is saved as it was. The headers are a table under Wall Openings (Up To, blank for any width; Header Depth;
 Plies; Flat), with Add Header and Delete. Beside the list stands the type's picture (`framing_diagram.rs`): a framed wall in
 elevation with a window and a door, a floor in plan with an opening and a partition along its joists (`layout_floor`), or a gable
 roof in plan with an opening in it (`layout_roof`), each kind of member drawn where it stands and as the settings typed so far lay
@@ -528,7 +530,8 @@ roof by `host`, a `path`, or neither for `manual`, with the `rule` it was genera
 giving it one takes the other away. `framing_system` makes or changes one; for a system of a rule,
 `generate: true` takes a framed host's computed framing, else grids the system's `outline` or `envelope` at its spacing, so a
 `manual` system becomes real. The first and last members are always laid half a section plus the rule's offset inside the
-contour's edges, with the rest at spacing. Generated members are keyed `auto/…`: a later generate updates them, makes the
+contour's edges, with the rest at spacing, measured from where the rule's Layout says; an opening cuts them, and nothing is laid
+round it. Generated members are keyed `auto/…`: a later generate updates them, makes the
 missing ones and removes the stale ones, while hand-placed `manual/…` members stay. `Model::check` holds a system's member list
 and its members' system to each other, and `delete` on a system or its host takes the members with it.
 

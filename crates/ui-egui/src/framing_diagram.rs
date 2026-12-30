@@ -1,28 +1,33 @@
 //! A framing type's picture in its Type Properties, of what it frames ([`On`]): a framed wall in elevation, a window and a
-//! door in it, a floor in plan, with a stair's opening and a partition on it, or a roof in plan, with a skylight. Each kind of
+//! door in it, a floor in plan, with a stair's opening and a partition on it, a roof in plan, with a skylight, or the contour of
+//! a framing system, with an opening, where it lays joists and nothing round the opening. Each kind of
 //! member is drawn where it stands (studs, plates, kings, jacks, headers; joists, rims, trimmers; rafters, a ridge), as many
 //! and as thick as the type's settings make them, so a change shows as it is typed. A click on a member picks it, and the rows
 //! of the type's settings that member is built by light up in the list beside it.
 
-use bimcraft_core::framing::{FramingType, Layout, Role};
-use bimcraft_core::model::{Element, Id, Model, SystemKind};
+use bimcraft_core::framing::{FramingType, Layout, Role, beams};
+use bimcraft_core::geom::P2;
+use bimcraft_core::model::{Element, FramingSystem, Id, Model, SystemKind};
 use bimcraft_i18n::msg;
 use egui::{Color32, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 
 use crate::lang::t;
 use crate::style::pal;
 
-/// What a framing type frames: walls, floors or roofs, each with the settings that build it and a picture of its own.
+/// What a framing type frames: walls, floors, roofs or the contours of framing systems, each with the settings that build it and a
+/// picture of its own.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum On {
     #[default]
     Walls,
     Floors,
     Roofs,
+    /// A framing system's own contour: joists at a spacing, cut at its openings, with no rim, trimmer or header.
+    Contours,
 }
 
 impl On {
-    pub(crate) const ALL: [On; 3] = [On::Walls, On::Floors, On::Roofs];
+    pub(crate) const ALL: [On; 4] = [On::Walls, On::Floors, On::Roofs, On::Contours];
 
     /// What its tab is called.
     pub(crate) fn name(self) -> &'static str {
@@ -30,6 +35,7 @@ impl On {
             On::Walls => "Walls",
             On::Floors => msg!("Floors"),
             On::Roofs => msg!("Roofs"),
+            On::Contours => msg!("Drawn Contours"),
         }
     }
 
@@ -49,15 +55,17 @@ impl On {
             ],
             On::Floors => &[Role::Joist, Role::Rim, Role::Trimmer, Role::Header, Role::Blocking],
             On::Roofs => &[Role::Rafter, Role::Ridge, Role::Rim, Role::Trimmer, Role::Header, Role::Blocking],
+            On::Contours => &[Role::Joist],
         }
     }
 
     /// What element `e` has framed, if it can be.
-    fn of_element(e: &Element) -> Option<On> {
+    fn of_element(m: &Model, e: &Element) -> Option<On> {
         match e {
             Element::Wall(_) => Some(On::Walls),
             Element::Floor(_) => Some(On::Floors),
             Element::Roof(_) => Some(On::Roofs),
+            Element::FramingSystem(sys) => Some(On::of_system(m, sys)),
             _ => None,
         }
     }
@@ -65,7 +73,7 @@ impl On {
     /// What framing type `name` frames: `elements` it was opened from, else the types and then the elements framed by it, else
     /// what the systems that follow it are on. One nothing uses frames walls.
     pub(crate) fn of(m: &Model, name: &str, elements: &[Id]) -> On {
-        let picked = elements.iter().filter_map(|id| m.elements.get(*id)).find_map(On::of_element);
+        let picked = elements.iter().filter_map(|id| m.elements.get(*id)).find_map(|e| On::of_element(m, e));
         let types = || {
             let by = |f: &Option<String>| f.as_deref() == Some(name);
             let walls = m.types.wall.values().any(|t| by(&t.framing)).then_some(On::Walls);
@@ -77,20 +85,38 @@ impl On {
             m.elements.values().find_map(|e| match e {
                 Element::Floor(f) if f.framing.as_deref() == Some(name) => Some(On::Floors),
                 Element::Roof(r) if r.framing.as_deref() == Some(name) => Some(On::Roofs),
-                Element::FramingSystem(sys) if sys.rule.framing_type.as_deref() == Some(name) => Some(On::of_system(sys.kind)),
+                Element::FramingSystem(sys) if sys.rule.framing_type.as_deref() == Some(name) => Some(On::of_system(m, sys)),
                 _ => None,
             })
         };
         picked.or_else(types).or_else(framed).unwrap_or_default()
     }
 
-    /// What a framing system of `kind` frames: one across a contour of its own lays joists.
-    pub(crate) fn of_system(kind: SystemKind) -> On {
+    /// What framing system `sys` frames: a floor as its framing works it out only where the floor is framed, else its contour.
+    pub(crate) fn of_system(m: &Model, sys: &FramingSystem) -> On {
+        let framed = || {
+            let host = sys.host.and_then(|g| m.elements.id(g));
+            host.is_some_and(|id| matches!(bimcraft_core::framing::of(m, id), Ok(Some(_))))
+        };
+        match On::of_kind(sys.kind) {
+            On::Floors if !framed() => On::Contours,
+            on => on,
+        }
+    }
+
+    /// What framing systems of `kind` frame.
+    pub(crate) fn of_kind(kind: SystemKind) -> On {
         match kind {
             SystemKind::Wall => On::Walls,
+            SystemKind::Joists => On::Floors,
             SystemKind::Rafters => On::Roofs,
-            SystemKind::Joists | SystemKind::Manual => On::Floors,
+            SystemKind::Manual => On::Contours,
         }
+    }
+
+    /// Whether the setting `key` of a framing type builds it: a contour's joists take no size, species or grade to be written with.
+    pub(crate) fn takes(self, key: &str) -> bool {
+        self != On::Contours || !matches!(key, "size" | "species" | "grade")
     }
 }
 
@@ -420,6 +446,24 @@ pub(crate) fn layout_floor(t: &FramingType) -> Vec<(Part, [f64; 4])> {
     out
 }
 
+/// The picture of a framing system's contour as framing type `t` lays joists across it, by the core's own [`beams::lines`]: each
+/// cut at the opening, and nothing round it.
+pub(crate) fn layout_contour(t: &FramingType) -> Vec<(Part, [f64; 4])> {
+    let th = t.thickness.clamp(10.0, 120.0) * SCALE.thicker;
+    let ring = |[x0, y0, x1, y1]: [f64; 4]| vec![P2(x0, y0), P2(x1, y0), P2(x1, y1), P2(x0, y1)];
+    // Up the picture, as a floor's: no closer than two members, so it never runs solid.
+    let grid = beams::Grid { width: th, spacing: t.spacing.max(2.0 * th).max(100.0), layout: t.layout, direction: 90.0, set_back: 0.0 };
+    let across = |holes: &[Vec<P2>]| beams::lines(&ring([0.0, 0.0, SCALE.long, FLOOR]), holes, &grid).unwrap_or_default();
+    let ([w, l], [x, y]) = (STAIR, STAIR_AT);
+    // Its opening is over one of them, so what it cuts is the same on both its sides.
+    let clear = w / 2.0 + 2.0 * th..SCALE.long - w / 2.0 - 2.0 * th;
+    let near = across(&[]).into_iter().map(|line| line.station).filter(|s| clear.contains(s));
+    let x = near.min_by(|a, b| (a - x).abs().total_cmp(&(b - x).abs())).unwrap_or(x);
+    let opening = [x - w / 2.0, y - l / 2.0, x + w / 2.0, y + l / 2.0];
+    let joist = |line: beams::Line| (Part::Joist, [line.station - th / 2.0, line.start.1, line.station + th / 2.0, line.end.1]);
+    std::iter::once((Part::Opening, opening)).chain(across(&[ring(opening)]).into_iter().map(joist)).collect()
+}
+
 /// The picture of a gable roof in plan, its ridge across the middle of it, as [`layout_floor`]'s.
 pub(crate) fn layout_roof(t: &FramingType) -> Vec<(Part, [f64; 4])> {
     let th = t.thickness.clamp(10.0, 120.0) * SCALE.thicker;
@@ -539,6 +583,7 @@ pub(crate) fn show_in(ui: &mut Ui, width: f32, framing: &FramingType, on: On, pi
         On::Walls => (TALL, layout_in(framing, sc)),
         On::Floors => (FLOOR, layout_floor(framing)),
         On::Roofs => (ROOF, layout_roof(framing)),
+        On::Contours => (FLOOR, layout_contour(framing)),
     };
     let height = tall as f32 * k + 2.0 * pad + over + under_rows;
     let (rect, response) = ui.allocate_exact_size(vec2(width, height), Sense::click());
@@ -618,6 +663,13 @@ pub(crate) fn show_in(ui: &mut Ui, width: f32, framing: &FramingType, on: On, pi
                 painter.rect_filled(*r, 0.0, fill);
                 painter.rect_stroke(*r, 0.0, Stroke::new(0.75, edge), StrokeKind::Inside);
             }
+        }
+    }
+    // The contour and its opening, which no member runs along.
+    if on == On::Contours {
+        for r in std::iter::once(wall).chain(parts.iter().filter(|(p, _)| *p == Part::Opening).map(|(_, r)| *r)) {
+            let edge = [r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom(), r.left_top()];
+            painter.extend(egui::Shape::dashed_line(&edge, Stroke::new(1.0, pal().muted), 5.0, 3.0));
         }
     }
     // Each label, small, outside the members, and a thin leader from it to the member it names.
@@ -725,6 +777,24 @@ mod tests {
             for (p, r) in parts {
                 assert!(r[2] > r[0] && r[3] > r[1], "{p:?} {r:?}");
                 assert!(r[0] >= -1e-6 && r[2] <= SCALE.long + 1e-6 && r[1] >= -1e-6 && r[3] <= tall + 1e-6, "{p:?} {r:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_contours_picture_has_joists_cut_at_its_opening_and_nothing_round_it() {
+        for spacing in [406.4, 600.0, 1200.0] {
+            for layout in [Layout::Start, Layout::End, Layout::Centre] {
+                let t = FramingType { spacing, layout, ..FramingType::american(None) };
+                let parts = layout_contour(&t);
+                assert!(parts.iter().all(|(p, _)| matches!(p, Part::Joist | Part::Opening)), "{parts:?}");
+                let [x0, y0, x1, y1] = parts.iter().find(|(p, _)| *p == Part::Opening).unwrap().1;
+                let cut: Vec<_> = parts.iter().filter(|(p, r)| *p == Part::Joist && (r[1] == y1 || r[3] == y0)).map(|(_, r)| *r).collect();
+                assert!(!cut.is_empty() && cut.len() % 2 == 0, "each cut one is in two pieces: {cut:?}");
+                let (left, right) = cut.iter().fold((x1, x0), |(a, b), r| (a.min(r[0]), b.max(r[2])));
+                assert!(((left - x0) - (x1 - right)).abs() < 0.1, "the same on both sides at {spacing}, {layout:?}: {cut:?}");
+                let whole = parts.iter().filter(|(p, r)| *p == Part::Joist && r[1] < 1.0 && r[3] > FLOOR - 1.0).count();
+                assert_eq!(whole + cut.len() + 1, parts.len(), "the others run from edge to edge");
             }
         }
     }
