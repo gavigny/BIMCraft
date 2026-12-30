@@ -30,8 +30,14 @@ fn zoom() {
     run(&mut s, "wall", json!({"points": [[0, 0], [6000, 0], [6000, 4200], [0, 4200]], "closed": true, "type": "Exterior - 300mm"}));
     let beam = made(&run(&mut s, "beam", json!({"points": [[0, 2000], [6000, 2000]], "level": level, "offset": 300, "justify": "bottom"})));
     let column = made(&run(&mut s, "structural_column", json!({"at": [3000, 3300], "level": level, "height": 3000})));
+    // The posts under the beam's ends, 200 mm square, and what its tag draws of them: a square of 200 mm at 1 : 48 about each end.
+    for x in [100.0, 5900.0] {
+        run(&mut s, "structural_column", json!({"at": [x, 2000], "level": level, "height": 3000}));
+    }
+    let (end, half) = (2900.0 / 48.0, 100.0 / 48.0);
+    let post = |x: f64| json!({"line": [[x - half, -half], [x + half, -half], [x + half, half], [x - half, half], [x - half, -half]]});
     for (name, of, mark, symbols) in [
-        ("Beam Span", "beam", beam, json!([{"line": [[-62.5, 0], [62.5, 0]]}, {"text": {"at": [0, 2.5], "height": 2.4, "value": "BEAM A"}}])),
+        ("Beam Span", "beam", beam, json!([{"line": [[-62.5, 0], [62.5, 0]]}, post(-end), post(end), {"text": {"at": [0, 2.5], "height": 2.4, "value": "BEAM A"}}])),
         ("Column Mark", "structuralcolumn", column, json!([{"text": {"at": [0, 5], "height": 2.4, "value": "C7"}}])),
     ] {
         run(&mut s, "family", json!({"name": name, "category": "annotation", "types": {"Standard": {}}, "symbols": symbols}));
@@ -60,7 +66,9 @@ fn zoom() {
         ("2-tag", P2(3000.0, 2060.0), 1.0),
         ("3-word", P2(3000.0, 2060.0), 2.5),
         ("4-letter", letter, 7.0),
-        ("5-line-end", P2(5900.0, 2000.0), 7.0),
+        ("5-post", P2(5900.0, 2000.0), 1.0),
+        ("5-post-near", P2(5900.0, 2000.0), 2.5),
+        ("5-post-nearer", P2(5900.0, 2000.0), 7.0),
         ("6-column", P2(3000.0, 3420.0), 3.0),
         ("7-far", P2(3000.0, 2100.0), 0.004),
     ] {
