@@ -198,7 +198,10 @@ fn schedule() {
 fn profile() {
     let (mut h, id, beams) = opened([1280.0, 1240.0]);
     if !beams { return; }
+    press(&mut h, "Modify | Framing Systems");
+    shot(&mut h,"modify-system");
     press(&mut h, "Edit Boundary");
+    shot(&mut h,"editor");
     press(&mut h, "Rectangle");
     click(&mut h, P2(1800.0, 2100.0));
     click(&mut h, P2(4200.0, 3600.0));
@@ -225,4 +228,17 @@ fn profile() {
     h.state_mut().open_sheet(Sheet::View3D);
     h.state_mut().selection.clear();
     shot(&mut h, "opening-3d");
+}
+
+#[test]
+fn spacing_rule() {
+    let (mut h, id, _) = opened([1280.0, 1240.0]);
+    type_role(&mut h, Role::TextInput, "Spacing", "1500");
+    shot(&mut h, "spacing-fixed");
+    choose(&mut h, "Spacing Rule", "Maximum");
+    shot(&mut h, "spacing-maximum");
+    assert_eq!(field(&h, id, "beams")["actual_spacing"], 1440.0, "{}",h.state().status.text);
+    h.state_mut().session.execute("type",&json!({"category":"framingsystem","name":"Floor Beams","spacing_rule":"maximum","spacing":1400})).unwrap();
+    press(&mut h,"Edit Type");
+    shot(&mut h,"type-maximum");
 }
