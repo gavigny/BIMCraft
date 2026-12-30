@@ -87,7 +87,7 @@ impl BimApp {
     pub(crate) fn reload_link(&mut self, kind: &str, row: &Value, from: Option<&std::path::Path>) -> bool {
         let first = row["ids"][0].clone();
         let from = from.map(|p| p.to_string_lossy().into_owned());
-        let (cmd, p) = match (kind, from) {
+        let (cmd, mut p) = match (kind, from) {
             ("projects" | "ifc", None) => ("reload", json!({"id": first})),
             ("projects" | "ifc", Some(path)) => ("reload_from", json!({"id": first, "path": path})),
             ("cad", None) => ("reload_cad", json!({"cad": row["name"]})),
@@ -98,6 +98,27 @@ impl BimApp {
             ("images" | "pdf", Some(path)) => ("reload_image", json!({"id": first, "path": path})),
             _ => return false,
         };
+        if kind == "images"
+            && let Some(path) = p["path"].as_str().or_else(|| row["resolved"].as_str())
+        {
+            let path = std::path::Path::new(path);
+            if let Ok(sizes) = bimcraft_core::photos::placed_sizes(path)
+                && sizes.reduced()
+            {
+                let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                self.choose_image_quality(vec![(name, sizes)], move |app, quality| {
+                    p["quality"] = json!(quality);
+                    if app.run("reload_image", p).is_some()
+                        && let Some(mut d) = app.manage_links.take()
+                    {
+                        app.relist_links(&mut d);
+                        app.manage_links = Some(d);
+                    }
+                });
+                return false;
+            }
+            p["quality"] = json!("original");
+        }
         let Some(v) = self.run(cmd, p) else { return false };
         // `reload` says what it couldn't read rather than failing.
         if let Some(e) = v["failed"].as_array().and_then(|f| f.first()) {

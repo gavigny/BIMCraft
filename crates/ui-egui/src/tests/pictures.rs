@@ -276,6 +276,50 @@ fn drop_files(h: &mut Harness<BimApp>, paths: &[std::path::PathBuf]) {
 }
 
 #[test]
+fn a_large_picture_waits_for_a_choice_before_it_changes_the_project() {
+    let mut h = app(BOX);
+    let (_dir, paths) = files(&[(5120, 80), (96, 48)]);
+    let held = h.state().session.model.images.len();
+    h.state_mut().image_path(&paths[0], true);
+    h.run();
+    for size in ["5120 × 80 px", "2560 × 40 px", "4096 × 64 px"] {
+        assert!(h.query_by_label_contains(size).is_some(), "{size}");
+    }
+    assert!(placed(&h).is_empty());
+    press(&mut h, "Cancel");
+    assert_eq!(h.state().session.model.images.len(), held);
+    assert!(placed(&h).is_empty());
+
+    h.state_mut().image_path(&paths[0], true);
+    h.run();
+    h.get_by_label_contains("High quality").click();
+    h.run();
+    press(&mut h, "OK");
+    let im = &placed(&h)[0].1;
+    assert!(im.path.is_some());
+    assert_eq!(h.state().session.model.images[&im.picture].size(), (4096, 64));
+    let row = h.state_mut().run("links", json!({"kind": "images"})).unwrap()["images"][0].clone();
+    h.state_mut().reload_link("images", &row, None);
+    h.run();
+    assert!(h.query_by_label_contains("4096 × 64 px").is_some());
+    press(&mut h, "Cancel");
+    assert_eq!(placed(&h)[0].1.picture, im.picture);
+    h.state_mut().run("undo", json!({}));
+    hover(&mut h, P2(3000.0, 2000.0));
+    drop_files(&mut h, &paths);
+    assert!(placed(&h).is_empty());
+    press(&mut h, "OK");
+    assert_eq!(placed(&h).len(), 2);
+    assert_eq!(h.state().session.model.images[&placed(&h)[0].1.picture].size(), (2560, 40));
+    h.state_mut().run("undo", json!({}));
+    assert!(placed(&h).is_empty());
+    paste(&mut h, 5120, 80);
+    assert!(placed(&h).is_empty());
+    press(&mut h, "Cancel");
+    assert!(placed(&h).is_empty());
+}
+
+#[test]
 fn picture_files_dropped_on_a_view_stand_side_by_side_under_the_pointer() {
     let (mut h, id) = sheet();
     let (_dir, paths) = files(&[(192, 96), (96, 96)]);

@@ -179,18 +179,22 @@ fn a_pdf_of_several_pages_asks_which_to_place() {
     let mut h = app("");
     h.state_mut().image_path(&file, false);
     h.run();
-    let pages = h.state().pdf_page_box.as_ref().map(|b| b.pages.len());
+    let picker = |app: &BimApp| match &app.image_box {
+        Some(crate::pictures::ImageBox::Pdf(page)) => Some((page.pages.len(), page.thumbs.len())),
+        _ => None,
+    };
+    let pages = picker(h.state()).map(|p| p.0);
     assert_eq!(pages, Some(2), "{}", h.state().status.text);
     assert!(ids(&h, "image").is_empty(), "nothing placed until a page is picked");
     // Each page shown small, drawn on a thread of its own.
     for _ in 0..500 {
-        if h.state().pdf_page_box.as_ref().is_some_and(|b| b.thumbs.len() == 2) {
+        if picker(h.state()).is_some_and(|p| p.1 == 2) {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(10));
         h.run();
     }
-    assert_eq!(h.state().pdf_page_box.as_ref().map(|b| b.thumbs.len()), Some(2), "both pages' pictures");
+    assert_eq!(picker(h.state()), Some((2, 2)), "both pages' pictures");
     h.get_by_label_contains("Page 2").click();
     h.run();
     press(&mut h, "OK");

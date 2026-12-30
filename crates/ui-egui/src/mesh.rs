@@ -68,7 +68,7 @@ impl BimApp {
                 .map(|p| (p["page"].as_u64().unwrap_or(1), [p["size"][0].as_f64().unwrap_or(0.0), p["size"][1].as_f64().unwrap_or(0.0)]))
                 .collect();
             if pages.len() > 1 {
-                self.pdf_page_box = Some(PdfPageBox::new(path, link, pages));
+                self.image_box = Some(crate::pictures::ImageBox::Pdf(PdfPageBox::new(path, link, pages)));
                 return;
             }
         }
@@ -84,6 +84,17 @@ impl BimApp {
         if let Some(level) = self.plan_level() {
             p["level"] = json!(level);
         }
+        if !path.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")) {
+            self.image_file_quality(path, move |app, quality| {
+                p["quality"] = json!(quality);
+                app.finish_image(p);
+            });
+            return;
+        }
+        self.finish_image(p);
+    }
+
+    fn finish_image(&mut self, p: Value) {
         let Some(v) = self.run("image", p) else { return };
         self.selection = v["id"].as_u64().into_iter().collect();
         self.say_missing_fonts(&v);
@@ -164,8 +175,7 @@ impl Drop for PdfPageBox {
 
 impl BimApp {
     /// The page picker, while a PDF waits for its page.
-    pub(crate) fn pdf_page_window(&mut self, ctx: &Context) {
-        let Some(mut b) = self.pdf_page_box.take() else { return };
+    pub(crate) fn pdf_page_window(&mut self, ctx: &Context, mut b: PdfPageBox) {
         if b.take_drawn(ctx) {
             ctx.request_repaint_after(std::time::Duration::from_millis(50));
         }
@@ -208,7 +218,7 @@ impl BimApp {
             return;
         }
         if !(close || r.should_close()) {
-            self.pdf_page_box = Some(b);
+            self.image_box = Some(crate::pictures::ImageBox::Pdf(b));
         }
     }
 }

@@ -1441,8 +1441,8 @@ pub struct BimApp {
     pub(crate) scope_box_grip: Option<(Id, crate::scope_box::Grip)>,
     /// The array whose spacing grip is being dragged (`array.rs`).
     pub(crate) array_grip: Option<Id>,
-    /// Insert > PDF's page picker, while a PDF of several pages waits for its page.
-    pub(crate) pdf_page_box: Option<mesh::PdfPageBox>,
+    /// The page of a PDF or the resolution of a picture, before placement.
+    pub(crate) image_box: Option<pictures::ImageBox>,
     curtain_editor: Option<curtain::CurtainEditor>,
     /// Edit Railing: a railing type's rails, posts, balusters and panel.
     railing_editor: Option<railingtype::RailingEditor>,
@@ -3186,7 +3186,7 @@ impl BimApp {
             image_grip: None,
             scope_box_grip: None,
             array_grip: None,
-            pdf_page_box: None,
+            image_box: None,
             curtain_editor: None,
             railing_editor: None,
             railing_hosts: None,
@@ -4650,7 +4650,7 @@ impl BimApp {
             || self.asset_manager.is_some()
             || self.family_browser_open()
             || self.family_loading.is_some()
-            || self.pdf_page_box.is_some()
+            || self.image_box.is_some()
             || self.select_by_id.is_some()
             || self.run_script.is_some()
             || self.table_edit.is_some()
@@ -12668,7 +12668,7 @@ impl BimApp {
         self.coordination_window(ctx);
         self.asset_manager_window(ctx);
         self.family_browser_window(ctx);
-        self.pdf_page_window(ctx);
+        self.image_window(ctx);
         self.purge_window(ctx);
         self.cowork_window(ctx);
         self.lend_window(ctx);

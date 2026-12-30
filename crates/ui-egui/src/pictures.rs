@@ -9,7 +9,7 @@ use std::sync::{Arc, Weak};
 use bimcraft_core::geom::P2;
 use bimcraft_core::model::{Element, Id, Model, PlacedImage};
 use bimcraft_core::render::{Drawing, Full, Prim, Rgb, View};
-use bimcraft_core::texture::{MAX_IMAGES, MAX_PLACED_SIDE, Picture};
+use bimcraft_core::texture::{ImageSizes, MAX_IMAGES, MAX_PLACED_SIDE, Picture, Quality};
 use bimcraft_core::{clipboard, graphics, photos, render};
 use bimcraft_i18n::msg;
 use egui::{Color32, ColorImage, Context, TextureFilter, TextureHandle, TextureId, TextureOptions};
@@ -17,6 +17,23 @@ use serde_json::{Value, json};
 
 use crate::lang::{t, tf};
 use crate::{BimApp, Sheet, Status};
+
+mod quality;
+
+pub(crate) enum ImageBox {
+    Pdf(crate::mesh::PdfPageBox),
+    Quality(quality::QualityBox),
+}
+
+impl BimApp {
+    pub(crate) fn image_window(&mut self, ctx: &Context) {
+        match self.image_box.take() {
+            Some(ImageBox::Pdf(page)) => self.pdf_page_window(ctx, page),
+            Some(ImageBox::Quality(choice)) => self.image_quality_window(ctx, choice),
+            None => {}
+        }
+    }
+}
 
 /// The most pixels a side a schedule's photo is drawn from, in its grid or on a sheet: one 30 mm wide, sharp zoomed in to four
 /// times its size.
@@ -291,7 +308,7 @@ impl BimApp {
 
     /// Pastes `image`, a picture another program copied, into the plan or onto the sheet on screen: under the pointer, or in the
     /// middle of the view when it is elsewhere, and selected. `point`, where on the window it was asked for, if somewhere.
-    pub(crate) fn paste_picture(&mut self, image: &ColorImage, point: Option<egui::Pos2>) {
+    pub(crate) fn paste_picture(&mut self, image: &Arc<ColorImage>, point: Option<egui::Pos2>) {
         let Some(place) = self.picture_place(point) else {
             let text = match self.sheet {
                 _ if self.active_family().is_some() => {
@@ -305,10 +322,25 @@ impl BimApp {
             return;
         };
         let [w, h] = image.resolution();
+        let sizes = match ImageSizes::new(w, h) {
+            Ok(sizes) => sizes,
+            Err(text) => {
+                self.status = Status { text, error: true, folders: Vec::new() };
+                return;
+            }
+        };
+        let image = Arc::clone(image);
+        self.choose_image_quality(vec![(t("Pasted picture").into(), sizes)], move |app, quality| {
+            app.place_paste(&image, place, quality);
+        });
+    }
+
+    fn place_paste(&mut self, image: &ColorImage, place: Place, quality: Quality) {
+        let [w, h] = image.resolution();
         let px = photos::SCREEN_PX * place.scale;
         let (width, at) = spot((w.max(1) as f64 * px, h.max(1) as f64 * px), place.at, place.shown, place.room);
         let rgba: Vec<u8> = image.pixels().iter().flat_map(Color32::to_srgba_unmultiplied).collect();
-        let data = match photos::placed_pixels(w, h, &rgba) {
+        let data = match photos::placed_pixels_at(w, h, &rgba, quality) {
             Ok(data) => data,
             Err(text) => {
                 self.status = Status { text, error: true, folders: Vec::new() };
@@ -371,8 +403,23 @@ impl BimApp {
         if left > 0 {
             wrong.push(tf("Pictures left out, past the most a project holds: {}", &[&left.to_string()]));
         }
-        let mut read = |path: &PathBuf| photos::placed_file(path).map_err(|e| wrong.push(e)).ok();
-        let files: Vec<_> = paths.iter().take(MAX_IMAGES).filter_map(&mut read).collect();
+        let mut preview = Vec::new();
+        let mut files = Vec::new();
+        for path in paths.iter().take(MAX_IMAGES) {
+            match photos::placed_sizes(path) {
+                Ok(sizes) => {
+                    preview.push((quality::name(path), sizes));
+                    files.push(path.clone());
+                }
+                Err(e) => wrong.push(e),
+            }
+        }
+        self.choose_image_quality(preview, move |app, quality| app.place_drop(&files, place, quality, wrong));
+    }
+
+    fn place_drop(&mut self, paths: &[PathBuf], place: Place, quality: Quality, mut wrong: Vec<String>) {
+        let read = |path: &PathBuf| photos::placed_file_at(path, quality).map_err(|e| wrong.push(e)).ok();
+        let files: Vec<_> = paths.iter().filter_map(read).collect();
         let px = photos::SCREEN_PX * place.scale;
         let sizes: Vec<(f64, f64)> = files.iter().map(|(_, (w, h))| ((*w).max(1) as f64 * px, (*h).max(1) as f64 * px)).collect();
         if !sizes.is_empty() {
