@@ -22,18 +22,18 @@ fn main() {
     let at = s.model.anchor(doors[doors.len() / 2]).unwrap();
     println!("# {which}: {} elements, {tags} tags", s.model.elements.len());
     let fit = render::plan(&s.model, level, 1920, 1080).view;
-    for zoom in [fit.scale, 0.05, 0.2, 1.0, 3.0, 10.0, 50.0] {
+    for zoom in [fit.scale, 0.05, 0.2, 1.0, 10.0, 50.0] {
         let whole = zoom == fit.scale;
         let view = render::View { scale: zoom, cx: if whole { fit.cx } else { at.0 }, cy: if whole { fit.cy } else { at.1 }, ..fit };
         let d = render::draw_near(&s.model, level, view);
         let mut draws = Vec::new();
-        for _ in 0..if whole { 9 } else { 31 } {
+        for _ in 0..3 {
             let start = Instant::now();
             black_box(render::draw_near(&s.model, level, view));
             draws.push(start.elapsed().as_secs_f64() * 1000.0);
         }
         let mut pixels = Vec::new();
-        for _ in 0..5 {
+        for _ in 0..if whole { 3 } else { 21 } {
             let start = Instant::now();
             black_box(render::png(&d).unwrap());
             pixels.push(start.elapsed().as_secs_f64() * 1000.0);

@@ -45,7 +45,7 @@ fn zoom() {
         run(&mut s, "tag", json!({"ids": [mark], "type": name}));
     }
     // The beam tag's last letter, 2.4 mm tall on paper: about 14 mm of paper right of its middle, 2.5 up.
-    let letter = P2(3000.0 + 5.4 * 48.0, 2000.0 + 2.5 * 48.0);
+    let letter = P2(3560.0, 2465.0);
     bimcraft_core::sheet::kept::HELD.store(true, std::sync::atomic::Ordering::Relaxed);
     s.mark_saved();
     let mut app = BimApp::new(s);
@@ -63,13 +63,12 @@ fn zoom() {
     let mut said = String::new();
     for (name, at, scale) in [
         ("1-plan", P2(3000.0, 2100.0), 0.12),
-        ("2-tag", P2(3000.0, 2060.0), 1.0),
-        ("3-word", P2(3000.0, 2060.0), 2.5),
-        ("4-letter", letter, 7.0),
-        ("5-post", P2(5900.0, 2000.0), 1.0),
-        ("5-post-near", P2(5900.0, 2000.0), 2.5),
-        ("5-post-nearer", P2(5900.0, 2000.0), 7.0),
-        ("6-column", P2(3000.0, 3420.0), 3.0),
+        ("2-tag", P2(3300.0, 2400.0), 1.0),
+        ("3-word", P2(3300.0, 2465.0), 1.8),
+        ("4-letter", letter, 5.0),
+        ("5-post", P2(5900.0, 2200.0), 0.8),
+        ("5-post-near", P2(5900.0, 2350.0), 2.0),
+        ("6-column", P2(3000.0, 3420.0), 1.2),
         ("7-far", P2(3000.0, 2100.0), 0.004),
     ] {
         let now = h.state().canvas.current_view(level).unwrap().scale;
