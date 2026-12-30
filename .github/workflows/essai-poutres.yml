@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: essai-reseaux-poutres-2
+  group: essai-reseaux-poutres-3
   cancel-in-progress: true
 jobs:
   windows:
