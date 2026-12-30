@@ -16,6 +16,9 @@ fn bay() -> (Session, Id, bool) {
     let mut s = Session::new();
     run(&mut s, "beam", json!({"points": [[0, 0], [7200, 0]], "type": "IPE 400", "level": "Level 2"}));
     run(&mut s, "beam", json!({"points": [[0, 6000], [7200, 6000]], "type": "IPE 400", "level": "Level 2"}));
+    for x in [0, 7200] {
+        run(&mut s, "beam", json!({"points": [[x, 0], [x, 6000]], "type": "IPE 300", "level": "Level 2"}));
+    }
     for at in [[0, 0], [7200, 0], [7200, 6000], [0, 6000]] {
         run(&mut s, "structural_column", json!({"at": at, "type": "HEA 200", "level": "Level 1"}));
     }
@@ -88,7 +91,7 @@ fn plan_and_properties() {
     shot(&mut h, "plan-system");
     let m = &h.state().session.model;
     let Some(Element::FramingSystem(sys)) = m.elements.get(id) else { panic!("no system") };
-    let member = m.elements.id(sys.members[1]).unwrap();
+    let member = m.elements.id(sys.members[if beams { 0 } else { 1 }]).unwrap();
     h.state_mut().selection = vec![member];
     shot(&mut h, "plan-member");
     if beams {
@@ -110,16 +113,22 @@ fn by_hand() {
         _ => Vec::new(),
     };
     let was = of(&h);
-    h.state_mut().run("delete", json!({"ids": [was[2]]}));
-    h.state_mut().run("modify", json!({"id": was[3], "end": [3600, 3500]}));
+    assert_eq!(was.len(), 5);
+    h.state_mut().run("delete", json!({"ids": [was[1]]}));
+    h.state_mut().run("modify", json!({"id": was[2], "end": [3600, 3500]}));
     h.run();
     shot(&mut h, "by-hand");
     h.state_mut().run("type", json!({"category": "framingsystem", "name": "Floor Beams", "beam_type": "IPE 270"}));
     h.run();
+    assert_eq!(of(&h).len(), 4);
     shot(&mut h, "by-hand-type");
     h.state_mut().run("type", json!({"category": "framingsystem", "name": "Floor Beams", "spacing": 900}));
     h.run();
+    assert_eq!(of(&h).len(), 7);
     shot(&mut h, "by-hand-spacing");
+    h.state_mut().run("delete", json!({"ids": [id]}));
+    h.run();
+    shot(&mut h, "independent");
 }
 
 #[test]
