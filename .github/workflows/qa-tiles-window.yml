@@ -1,0 +1,31 @@
+name: Tiled views, the Windows window
+on:
+  push:
+    branches: [qa/tiled-views-window]
+permissions:
+  contents: read
+jobs:
+  window:
+    if: github.repository == 'gavigny/BIMCraft'
+    name: window (${{ matrix.name }})
+    runs-on: windows-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: before, ref: 5a39982d7ca2af47a4972fec439d1b66e6d9bfe3}
+          - {name: after, ref: 27d0b02751020b234d34a27847e763cbfd1ab04b}
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: qa, persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {ref: "${{ matrix.ref }}", path: source, persist-credentials: false}
+      - run: rustup update stable && rustup default stable
+      - run: python qa/.github/qa/bench_views.py
+      - working-directory: source
+        env:
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+        run: cargo build --release --locked --target x86_64-pc-windows-msvc -p bimcraft
+      - uses: actions/upload-artifact@v4
+        with: {name: "window-${{ matrix.name }}", path: source/target/x86_64-pc-windows-msvc/release/bimcraft.exe, retention-days: 7}
