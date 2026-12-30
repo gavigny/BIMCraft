@@ -13,7 +13,7 @@ use crate::engine::Session;
 use crate::library::Kind;
 use crate::model::{Element, Id, MAX_TEXT, Model, PARAMETER_CATEGORIES, ParameterKind, ProjectParameter, Schedule, Scope};
 use crate::schedule::{Field, Kind as Shown, Table};
-use crate::texture::{self, Picture};
+use crate::texture::{self, ImageSizes, Picture, Quality};
 
 type R = Result<Value, String>;
 
@@ -80,17 +80,7 @@ fn called(name: &str) -> String {
 
 /// The picture file `bytes` taken into the project as `name`: its id. One the project has already is that one, by its name.
 fn put(m: &mut Model, name: &str, bytes: &[u8]) -> Result<String, String> {
-    put_within(m, name, bytes, texture::MAX_SIDE)
-}
-
-/// The picture file `bytes` taken into the project as `name`, at most `side` px a side: its id. One the project has already is
-/// that one, by its name.
-pub(crate) fn put_within(m: &mut Model, name: &str, bytes: &[u8], side: usize) -> Result<String, String> {
-    // Named as no other is, since a name is how one is typed, copied and read back from a spreadsheet.
-    let name = called(name);
-    let taken = |n: &str| m.images.values().any(|p| p.name() == n);
-    let free = if taken(&name) { (2..).map(|n| format!("{name} {n}")).find(|n| !taken(n)).unwrap_or_default() } else { name };
-    let picture = Picture::import_at(&free, bytes, side)?;
+    let picture = Picture::import(&free_name(m, name), bytes)?;
     let id = picture.id();
     if !m.images.contains_key(&id) {
         if m.images.len() >= texture::MAX_IMAGES {
@@ -99,6 +89,13 @@ pub(crate) fn put_within(m: &mut Model, name: &str, bytes: &[u8], side: usize) -
         m.images.insert(id.clone(), picture);
     }
     Ok(id)
+}
+
+pub(crate) fn free_name(m: &Model, name: &str) -> String {
+    // Named as no other is, since a name is how one is typed, copied and read back from a spreadsheet.
+    let name = called(name);
+    let taken = |n: &str| m.images.values().any(|p| p.name() == n);
+    if taken(&name) { (2..).map(|n| format!("{name} {n}")).find(|n| !taken(n)).unwrap_or_default() } else { name }
 }
 
 /// The picture file `bytes`, called `name`, as a command takes it.
@@ -120,15 +117,28 @@ pub fn given_file(path: &std::path::Path) -> Result<Value, String> {
 /// The picture file at `path` as `image` takes it in `data`, with its `name`, and its size, px: what a front end gives for a
 /// file dropped on a view. Its bytes and not its path, since a Co-Work guest's file isn't on the host's machine.
 pub fn placed_file(path: &std::path::Path) -> Result<(Value, (usize, usize)), String> {
+    placed_file_at(path, Quality::Standard)
+}
+
+fn placed_bytes(path: &std::path::Path) -> Result<Vec<u8>, String> {
     let at = |e: String| format!("{}: {e}", path.display());
     let size = std::fs::metadata(path).map_err(|e| at(e.to_string()))?.len();
     if size > texture::MAX_BYTES as u64 {
         return Err(format!("{} is {size} bytes; a picture's file is up to {}", path.display(), texture::MAX_BYTES));
     }
+    std::fs::read(path).map_err(|e| at(e.to_string()))
+}
+
+/// The dimensions to offer for a local file without decoding its pixels.
+pub fn placed_sizes(path: &std::path::Path) -> Result<ImageSizes, String> {
+    ImageSizes::read(&placed_bytes(path)?).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// The file at the chosen resolution, with the standard dimensions for layout so that quality doesn't move a row.
+pub fn placed_file_at(path: &std::path::Path, quality: Quality) -> Result<(Value, (usize, usize)), String> {
     let stem = path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let bytes = std::fs::read(path).map_err(|e| at(e.to_string()))?;
-    let picture = Picture::import_at(&stem, &bytes, texture::MAX_PLACED_SIDE).map_err(at)?;
-    Ok((json!({"name": called(&stem), "data": crate::commands::base64(picture.file())}), picture.size()))
+    let (picture, sizes) = Picture::placed(&stem, &placed_bytes(path)?, quality).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok((json!({"name": called(&stem), "data": crate::commands::base64(picture.file())}), sizes.standard))
 }
 
 /// A picture copied from another program, `w` by `h` px of straight RGBA, called `name`, as a command takes it.
@@ -139,7 +149,11 @@ pub fn given_pixels(name: &str, w: usize, h: usize, rgba: &[u8]) -> Result<Value
 /// A picture copied from another program, `w` by `h` px of straight RGBA, as `image` takes it in `data`: its file as base64. A
 /// PNG, so a drawing or a table stays sharp, or a JPEG where that would be larger than [`LARGE`].
 pub fn placed_pixels(w: usize, h: usize, rgba: &[u8]) -> Result<String, String> {
-    texture::file_of(w, h, rgba, texture::MAX_PLACED_SIDE, LARGE).map(|file| crate::commands::base64(&file))
+    placed_pixels_at(w, h, rgba, Quality::Standard)
+}
+
+pub fn placed_pixels_at(w: usize, h: usize, rgba: &[u8], quality: Quality) -> Result<String, String> {
+    texture::file_of(w, h, rgba, quality, LARGE).map(|file| crate::commands::base64(&file))
 }
 
 /// A pixel of a screen on paper, mm: 96 to the inch. How large a picture pasted from a screen stands.

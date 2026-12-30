@@ -1413,18 +1413,28 @@ tests are `links_tests.rs` and `tests/manage_links.rs`.
 
 ### Images in plans
 
-`image {path | picture, level?, view?, at?, width?, link?}` places an `Element::Image` (`model::PlacedImage`), as Revit's Insert >
+`image {path | data | picture, level?, view?, at?, width?, link?, quality?}` places an `Element::Image` (`model::PlacedImage`), as Revit's Insert >
 Image and Link Image do: a picture of `Model::images` (`texture::Picture`, the one store pictures have, so the same pixels are one
-picture, at most `MAX_SIDE` px a side and `MAX_IMAGES` of them) with its middle on `at` on a level, `width` mm across and as tall as its
+picture, up to `MAX_IMAGES` of them) with its middle on `at` on a level, `width` mm across and as tall as its
 pixels say, in every plan of its level or one (`view`). `render::images` draws it under the CAD drawings and the model: the
 picture's nearest pixel to each of the view's, clipped to the view, as one `Prim::Image` owned by the element, so it's picked,
 moved, turned, mirrored and deleted as any element. Linked, it keeps
 its file (`path`), which `reload_image {id, path?}` reads again for every image of that picture and file, and Manage Links lists on
 its Images tab; the picture it showed goes when nothing else shows it. The Asset Manager lists it among the picture's users.
-A picture placed is kept up to `texture::MAX_PLACED_SIDE` (4096 px) a side, where a material's is kept to `MAX_SIDE` (1024; a texture of a larger one is looked up from the level that fits, `Sampler`):
-`Picture::import_at`. A file that fits is kept byte for byte, so a JPEG stays the JPEG it came in as (`Picture::is_jpeg`), as
-small as it was; one halved to fit is written again as what it was (a JPEG at quality 90 through jpeg-encoder, or a PNG). A
-project file holds either under the picture's `png` key, which every version reads (both are known by their first bytes).
+Before reducing a picture, Insert, Link, Reload, Paste and Drop show its original and stored dimensions. Cancel leaves the
+project unchanged. Files dropped together get one choice and one undo step. A picture that fits needs no confirmation.
+
+`image_sizes {"path":"detail.png"}` reads the file headers and returns `original`, `standard` and `high` as upright pixel
+dimensions. For example, a 5100 × 6600 scan has a standard size of 2550 × 3300 and a high quality size of 3165 × 4096.
+`image` and `reload_image` accept `quality` for raster files and report `original_size` and `size` when reduced.
+
+- `standard` (default) halves both dimensions until the picture fits, preserving existing scripts.
+- `high` averages the source pixels by area to fit the longest side (4096 px) and pixel count (16 million). The default
+  placement width still uses the standard size. Print resolution and the size on paper can further limit the pixels in a PDF.
+- `original` refuses the placement if it would have to discard pixels.
+
+An upright PNG or JPEG that fits is kept byte for byte. A reduced picture is encoded again as PNG or JPEG (quality 90).
+The project holds either under the picture's `png` key. A material's texture still uses `MAX_SIDE` (1024 px).
 
 A PDF's page is placed the same way, as Revit's Insert > PDF: `image {path: "….pdf", page?}` draws page `page` (from 1) through
 `pdf_in.rs` and hayro (Apache-2.0 OR MIT), over white at up to 150 dpi and 4096 px a side. Unless `width` says, it stands at its paper's size at the plan's

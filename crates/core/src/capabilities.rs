@@ -666,6 +666,7 @@ pub static ALL: &[Capability] = &[
             "image",
             "picture",
             "reload_image",
+            "image_sizes",
             "pdf_pages",
             "point_cloud",
             "point_cloud_index",

@@ -63,6 +63,47 @@ mod tests {
     }
 
     #[test]
+    fn a_large_picture_offers_its_sizes_before_placement_and_keeps_the_chosen_pixels() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("detail.png");
+        let mut pm = tiny_skia::Pixmap::new(5120, 80).unwrap();
+        pm.fill(tiny_skia::Color::WHITE);
+        // A single dark line crosses the boundary between two output pixels.
+        for row in pm.data_mut().chunks_exact_mut(5120 * 4) {
+            row[4..7].fill(0);
+        }
+        let bytes = pm.encode_png().unwrap();
+        std::fs::write(&path, &bytes).unwrap();
+        let mut s = Session::new();
+        let before = s.model.clone();
+        let sizes = run(&mut s, "image_sizes", json!({"path": path}));
+        assert_eq!(sizes["original"], json!([5120, 80]));
+        assert_eq!(sizes["standard"], json!([2560, 40]));
+        assert_eq!(sizes["high"], json!([4096, 64]));
+        assert!(s.model == before);
+        let e = fails(&mut s, "image", json!({"path": path, "quality": "original"}));
+        assert!(e.contains("5120") && e.contains("4096"), "{e}");
+        fails(&mut s, "image", json!({"path": path, "quality": "unknown"}));
+        let standard = run(&mut s, "image", json!({"path": path, "link": true}));
+        assert_eq!(standard["original_size"], sizes["original"]);
+        assert_eq!(standard["size"], sizes["standard"]);
+        let high = run(&mut s, "image", json!({"path": path, "quality": "high"}));
+        assert_eq!(high["size"], sizes["high"]);
+        assert_eq!(high["width"], standard["width"]);
+        assert_eq!(high["height"], standard["height"]);
+        let reloaded = run(&mut s, "reload_image", json!({"id": standard["id"], "quality": "high"}));
+        assert_eq!(reloaded["picture"], high["picture"]);
+        let data = photos::given("detail", &bytes)["png"].clone();
+        let pasted = run(&mut s, "image", json!({"data": data, "width": 200, "quality": "high"}));
+        assert_eq!(pasted["picture"], high["picture"]);
+        assert_eq!(pasted["width"], 200.0);
+        let again = Model::read(&s.model.to_json().unwrap()).unwrap().0;
+        let picture = &again.images[high["picture"].as_str().unwrap()];
+        assert_eq!(picture.size(), (4096, 64));
+        assert_eq!(&picture.pixels().2[..9], &[204, 204, 204, 102, 102, 102, 255, 255, 255]);
+    }
+
+    #[test]
     fn pasted_bytes_are_drawn_on_a_sheet_where_they_are_put() {
         let (mut s, id) = with_sheet();
         let v = run(&mut s, "image", json!({"data": data(96, 48, RED, BLUE), "view": "A101", "at": [200, 150]}));

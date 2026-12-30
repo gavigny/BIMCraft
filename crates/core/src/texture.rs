@@ -14,6 +14,9 @@ use zune_jpeg::zune_core::options::DecoderOptions;
 use crate::model::{MAX_COORD, MAX_TEXT, mix};
 use crate::render::Rgb;
 
+mod placement;
+pub use placement::{ImageSizes, Quality};
+
 /// Pictures one project may hold: the five of the starter library's Grass, Gravel, Wood, Paving and Water among them.
 pub const MAX_IMAGES: usize = 256;
 /// The longest side a material's picture is kept at, px: a larger one is halved down to it.
@@ -345,7 +348,19 @@ impl Picture {
     pub fn import_at(name: &str, bytes: &[u8], side: usize) -> Result<Picture, String> {
         let Brought { level: full, as_it_came, lossy } = bring(bytes)?;
         let whole = as_it_came && fits((full.w, full.h), side);
-        let base = shrunk_to(full, side);
+        Self::keep(name, bytes, shrunk_to(full, side), whole, lossy)
+    }
+
+    /// The actual upright source and the picture kept for a view, from the same decode.
+    pub(crate) fn placed(name: &str, bytes: &[u8], quality: Quality) -> Result<(Picture, ImageSizes), String> {
+        let Brought { level, as_it_came, lossy } = bring(bytes)?;
+        let sizes = ImageSizes::checked(level.w, level.h);
+        let base = sizes.resize(level, quality)?;
+        let picture = Self::keep(name, bytes, base, as_it_came && !sizes.reduced(), lossy)?;
+        Ok((picture, sizes))
+    }
+
+    fn keep(name: &str, bytes: &[u8], base: Level, whole: bool, lossy: bool) -> Result<Picture, String> {
         let file = if whole {
             bytes.to_vec()
         } else if lossy {
@@ -353,6 +368,12 @@ impl Picture {
         } else {
             png(&base)?
         };
+        if file.len() > MAX_BYTES {
+            return Err(format!(
+                "the reduced picture is {} bytes; up to {MAX_BYTES}. Choose a lower quality or a smaller file",
+                file.len()
+            ));
+        }
         Ok(Picture { name: name.chars().take(MAX_TEXT).collect(), png: Arc::new(file), size: (base.w, base.h), levels: held(base) })
     }
 
@@ -565,8 +586,9 @@ fn is_webp(bytes: &[u8]) -> bool {
     bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP")
 }
 
-/// A WebP's pixels over white (a moving one's first picture), whether it is a lossy one, and its orientation.
-fn webp(bytes: &[u8]) -> Result<(Level, bool, u16), String> {
+type WebP<'a> = image_webp::WebPDecoder<std::io::Cursor<&'a [u8]>>;
+
+fn webp_header(bytes: &[u8]) -> Result<(WebP<'_>, u16), String> {
     if bytes.len() > MAX_BYTES {
         return Err(format!("it's {} bytes; up to {MAX_BYTES}", bytes.len()));
     }
@@ -576,9 +598,16 @@ fn webp(bytes: &[u8]) -> Result<(Level, bool, u16), String> {
     too_big(w.into(), h.into(), MAX_IMPORT_PIXELS)?;
     decoder.set_memory_limit(MAX_BYTES);
     let turn = decoder.exif_metadata().ok().flatten().map_or(1, |e| orientation(&e));
+    Ok((decoder, turn))
+}
+
+/// A WebP's pixels over white (a moving one's first picture), whether it is a lossy one, and its orientation.
+fn webp(bytes: &[u8]) -> Result<(Level, bool, u16), String> {
+    let (mut decoder, turn) = webp_header(bytes)?;
+    let (w, h) = decoder.dimensions();
     let (lossy, clear) = (decoder.is_lossy(), decoder.has_alpha());
     let mut pixels = vec![0; decoder.output_buffer_size().ok_or("it's too large")?];
-    decoder.read_image(&mut pixels).map_err(no)?;
+    decoder.read_image(&mut pixels).map_err(|e| format!("it isn't a WebP BIMCraft can read: {e}"))?;
     if clear {
         let over = |c: u8, a: u8| ((u16::from(c) * u16::from(a) + 255 * (255 - u16::from(a))) / 255) as u8;
         pixels = pixels.as_chunks::<4>().0.iter().flat_map(|[r, g, b, a]| [over(*r, *a), over(*g, *a), over(*b, *a)]).collect();
@@ -706,18 +735,19 @@ fn decode_to(bytes: &[u8], most: u64) -> Result<(Level, u16), String> {
 
 /// The JPEG of `w` by `h` px of straight RGBA over white, halved until it is at most `side` px a side.
 pub(crate) fn jpeg_of(w: usize, h: usize, rgba: &[u8], side: usize) -> Result<Vec<u8>, String> {
-    jpeg(&over_white(w, h, rgba, side)?)
+    jpeg(&shrunk_to(over_white(w, h, rgba)?, side))
 }
 
 /// [`jpeg_of`] as a PNG where that is at most `most` bytes: over white too, as a project's pictures have nothing see-through.
-pub(crate) fn file_of(w: usize, h: usize, rgba: &[u8], side: usize, most: usize) -> Result<Vec<u8>, String> {
-    let base = over_white(w, h, rgba, side)?;
+pub(crate) fn file_of(w: usize, h: usize, rgba: &[u8], quality: Quality, most: usize) -> Result<Vec<u8>, String> {
+    let sizes = ImageSizes::new(w, h)?;
+    let base = sizes.resize(over_white(w, h, rgba)?, quality)?;
     let png = png(&base)?;
     if png.len() <= most { Ok(png) } else { jpeg(&base) }
 }
 
-/// `w` by `h` px of straight RGBA over white, halved until it is at most `side` px a side.
-fn over_white(w: usize, h: usize, rgba: &[u8], side: usize) -> Result<Level, String> {
+/// `w` by `h` px of straight RGBA over white.
+fn over_white(w: usize, h: usize, rgba: &[u8]) -> Result<Level, String> {
     if w == 0 || h == 0 || w.checked_mul(h).and_then(|n| n.checked_mul(4)) != Some(rgba.len()) {
         return Err(format!("{} bytes aren't a picture of {w} x {h}", rgba.len()));
     }
@@ -725,7 +755,7 @@ fn over_white(w: usize, h: usize, rgba: &[u8], side: usize) -> Result<Level, Str
         let a = u32::from(p[3]);
         [p[0], p[1], p[2]].map(|c| ((u32::from(c) * a + 255 * (255 - a) + 127) / 255) as u8)
     };
-    Ok(shrunk_to(Level { w, h, rgb: rgba.as_chunks::<4>().0.iter().flat_map(over).collect() }, side))
+    Ok(Level { w, h, rgb: rgba.as_chunks::<4>().0.iter().flat_map(over).collect() })
 }
 
 /// `of` as a PNG file.

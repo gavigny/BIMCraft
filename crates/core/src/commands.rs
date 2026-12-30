@@ -44,7 +44,7 @@ use crate::rebar;
 use crate::rooms::unplaced;
 use crate::sketch::{self, SketchLine};
 use crate::table::{Cell, Column as TableColumn, Graphic, Merge, Table as TableAnnotation, TableKind, TableStyle};
-use crate::texture::{self, Kind, Picture, Texture};
+use crate::texture::{self, ImageSizes, Kind, Picture, Quality, Texture};
 use crate::units::Units;
 use crate::walls::sweeps::reveals::WallReveal;
 use crate::walls::{self, Axis, Face as WallFace, stacked};
@@ -670,13 +670,13 @@ pub static ALL: &[Command] = &[
         "image",
         ui_msg!("Image"),
         &[],
-        "{path | data | picture, name?, level?, view?, at?: [x, y], width?, link?, page?, front?, snaps?, angle?, crop?} places a picture (optional file stem `name`) in the plans of `level` (the \
+        "{path | data | picture, name?, level?, view?, at?: [x, y], width?, link?, page?, front?, snaps?, angle?, crop?, quality?} places a picture (optional file stem `name`) in the plans of `level` (the \
          first unless given), or with `view` (a plan) in that view only, or on a sheet (`view`, by its id or number), or in a section, an elevation or a detail view (`view`; `at` is along its line and up), or in a drafting view (`view`; `at` is in its own coordinates), as Revit's Insert > Image and Insert > PDF. A PDF's \
          `page` (the first unless given) is drawn over white at up to 150 dpi and 4096 px a side, and placed at its paper's \
          size at the plan's scale unless `width` says, so a drawing made at that scale lies true. A PNG, JPEG or WebP file (`path`, taken into \
-         the project as it is, a JPEG staying a JPEG, halved to fit 4096 px a side; one picture for the same file), such a file's bytes as base64 (`data`, up \
+         the project, a JPEG staying a JPEG; one picture for the same file), such a file's bytes as base64 (`data`, up \
          to 32 MB of it; `name` is Pasted picture unless given, numbered when taken) or a picture the project holds (`picture`, its \
-         id from `assets`). Its middle stands on `at` (the origin unless given), `width` mm across (10 mm a pixel unless \
+         id from `assets`). For raster files and data, `quality` is standard (default, halve to fit), high (fit up to 4096 px a side and 16 million pixels) or original (refuse reduction). Preview with `image_sizes`. Its middle stands on `at` (the origin unless given), `width` mm across (10 mm per standard pixel unless \
          given), as tall as its pixels say, turned `angle` degrees counter-clockwise about it; `crop`, [left, top, right, bottom], cuts that share \
          of the picture off each side, `at` and `width` being of what is left (`modify` with `crop` alone leaves it standing where it was); on a sheet `at` and `width` are the paper's, 96 px to the inch unless given. It is drawn under the model, as a CAD import is, and on a sheet over its views and under its lines and notes, in a section behind all it shows, seen where no model stands; it moves, turns and copies as any \
          element. `link: true` keeps its file, which `reload_image` and Manage Links read again. `front: true` draws it over \
@@ -684,7 +684,7 @@ pub static ALL: &[Command] = &[
          middles, as a CAD import's; its letters aren't snapped to. A PDF's text is drawn in the \
          fonts it embeds; one it only names, if of a standard family (Arial or Helvetica, Times New Roman, Courier New), in \
          this computer's font of it or one of the same widths (Liberation), else in a stand-in. Returns `id`, `picture`, `size` (px), `width` and `height` \
-         (mm), and `missing_fonts`, the fonts drawn in a stand-in, when there are any",
+         (mm), `original_size` (px) when reduced, and `missing_fonts`, the fonts drawn in a stand-in, when there are any",
         image,
         Files::Read,
     ),
@@ -711,7 +711,7 @@ pub static ALL: &[Command] = &[
         "reload_image",
         ui_msg!("Reload Image"),
         &[],
-        "{id, path?, page?} reads linked image `id`'s file again (a PDF's page again, or `page`), for every image placed from it; with `path`, Reload From: that file \
+        "{id, path?, page?, quality?} reads linked image `id`'s file again (a PDF's page again, or `page`; for a raster file, `quality` as in `image`), for every image placed from it; with `path`, Reload From: that file \
          in its place (an image brought in unlinked too), linked to it from then on. Each keeps its middle and its width. \
          Returns `picture` and `images`, the ids of those that read it",
         reload_image,
@@ -7659,6 +7659,13 @@ pub static ALL: &[Command] = &[
         "{date: YYYY-MM-DD, time: HH:MM[:SS], utc_offset_minutes?: 0, latitude?, longitude?} geometric solar altitude and azimuth clockwise from true north, in degrees, using NOAA's approximation. The observer is the active project's WGS84 position unless latitude and longitude (east positive) are both given. A sun directly above or below has no azimuth",
         crate::sun::command,
     ),
+    other_files(
+        "image_sizes",
+        ui_msg!("Image resolution"),
+        "{path} previews the upright pixel dimensions of a PNG, JPEG or WebP before placing it: `original`, `standard` and `high`, each [width, height]. It changes nothing",
+        image_sizes,
+        Files::Read,
+    ),
 ];
 
 // ---------- parameters ----------
@@ -13177,7 +13184,7 @@ fn background(s: &mut Session, p: &Value) -> R {
                     if ext(std::path::Path::new(&path)) == "pdf" {
                         return Err(bad(c, "a background is a PNG, JPEG or WebP picture, not a PDF"));
                     }
-                    let (pic, _) = read_picture(c, s, &path, None, None)?;
+                    let pic = read_picture(c, s, &path, None, None, None)?.picture;
                     let id = pic.id();
                     picture = Some(pic);
                     id
@@ -17383,6 +17390,31 @@ fn reload_mesh(s: &mut Session, p: &Value) -> R {
 /// A PDF's page read: its drawing, and its size on paper, mm.
 type PdfRead = (crate::pdf_in::PdfDoc, [f64; 2]);
 
+struct ReadPicture {
+    picture: Picture,
+    pdf: Option<PdfRead>,
+    sizes: Option<ImageSizes>,
+}
+
+fn image_sizes(s: &mut Session, p: &Value) -> R {
+    let c = "image_sizes";
+    only(c, p, &["path"])?;
+    let path = string(c, p, "path")?.ok_or_else(|| bad(c, "`path` is required"))?;
+    let (bytes, _) = picture_bytes(c, s, &path)?;
+    let sizes = ImageSizes::read(&bytes).map_err(|e| bad(c, format!("{path}: {e}")))?;
+    Ok(json!(sizes))
+}
+
+fn image_quality(c: &str, p: &Value) -> Result<Option<Quality>, String> {
+    match string(c, p, "quality")?.as_deref() {
+        None => Ok(None),
+        Some("standard") => Ok(Some(Quality::Standard)),
+        Some("high") => Ok(Some(Quality::High)),
+        Some("original") => Ok(Some(Quality::Original)),
+        Some(q) => Err(bad(c, format!("`quality` is standard, high or original, not `{q}`"))),
+    }
+}
+
 /// The picture of the PNG, JPEG or WebP file at `path`, as the project would hold it; of a PDF, a picture of its page `page` (the
 /// first unless given), and the page read as a drawing.
 fn read_picture(
@@ -17391,7 +17423,8 @@ fn read_picture(
     path: &str,
     page: Option<u32>,
     stem: Option<&str>,
-) -> Result<(crate::texture::Picture, Option<PdfRead>), String> {
+    quality: Option<Quality>,
+) -> Result<ReadPicture, String> {
     let mut sources = crate::central::folder::files::ImportSources::default();
     let full = if s.central_root.is_some() { sources.source(s, path)? } else { beside(s, path) };
     let pdf = ext(&full) == "pdf";
@@ -17410,12 +17443,16 @@ fn read_picture(
     };
     let at = |e: String| bad(c, format!("{}: {e}", full.display()));
     if pdf {
+        if quality.is_some() {
+            return Err(bad(c, "`quality` is for a PNG, JPEG or WebP, not a PDF"));
+        }
         let n = usize::try_from(page.unwrap_or(1)).unwrap_or(usize::MAX);
         let (picture, mm, _) = crate::pdf_in::page(&name, bytes.clone(), n).map_err(at)?;
         let doc = crate::pdf_in::PdfDoc::new(&name, bytes, page.unwrap_or(1)).map_err(at)?;
-        return Ok((picture, Some((doc, mm))));
+        return Ok(ReadPicture { picture, pdf: Some((doc, mm)), sizes: None });
     }
-    Ok((Picture::import_at(&name, &bytes, texture::MAX_PLACED_SIDE).map_err(at)?, None))
+    let (picture, sizes) = Picture::placed(&name, &bytes, quality.unwrap_or_default()).map_err(at)?;
+    Ok(ReadPicture { picture, pdf: None, sizes: Some(sizes) })
 }
 
 /// The bytes of the picture file at `path`, and its name without its extension.
@@ -17509,7 +17546,8 @@ fn image(s: &mut Session, p: &Value) -> R {
     if link && path.is_none() {
         return Err(bad(c, "`link` keeps the file a picture comes from: give `path`"));
     }
-    let (picture, path, paper) = match (path, held) {
+    let quality = image_quality(c, p)?;
+    let (read, path) = match (path, held) {
         (None, None) if data => {
             if page.is_some() {
                 return Err(bad(c, "`page` is a PDF's: give its `path`"));
@@ -17525,10 +17563,10 @@ fn image(s: &mut Session, p: &Value) -> R {
             };
             let name = string(c, p, "name")?.filter(|n| !n.trim().is_empty());
             let name = name.unwrap_or_else(|| m.language.word(msg!("Pasted picture")).to_string());
-            let m = s.model_mut();
-            let id = crate::photos::put_within(m, &name, &bytes, texture::MAX_PLACED_SIDE).map_err(|e| bad(c, format!("`data`: {e}")))?;
-            let picture = m.images.get(&id).cloned().ok_or_else(|| bad(c, "the picture wasn't taken in"))?;
-            (picture, None, None)
+            let free = crate::photos::free_name(m, &name);
+            let (picture, sizes) =
+                Picture::placed(&free, &bytes, quality.unwrap_or_default()).map_err(|e| bad(c, format!("`data`: {e}")))?;
+            (ReadPicture { picture, pdf: None, sizes: Some(sizes) }, None)
         }
         _ if data => return Err(bad(c, "give one of `path`, `data` and `picture`, not more")),
         (Some(_), Some(_)) => return Err(bad(c, "give `path`, a PNG, JPEG or WebP file, or `picture`, one the project holds; not both")),
@@ -17539,14 +17577,18 @@ fn image(s: &mut Session, p: &Value) -> R {
             ));
         }
         (None, Some(id)) => {
+            if quality.is_some() {
+                return Err(bad(c, "`quality` is for a new file or its bytes, not a picture the project holds"));
+            }
             let held = m.images.get(&id).cloned().ok_or_else(|| bad(c, format!("the project holds no picture `{id}`")))?;
-            (held, None, None)
+            (ReadPicture { picture: held, pdf: None, sizes: None }, None)
         }
         (Some(path), None) => {
-            let (picture, pdf) = read_picture(c, s, &path, page, string(c, p, "name")?.as_deref())?;
-            (picture, link.then_some(path), pdf)
+            let read = read_picture(c, s, &path, page, string(c, p, "name")?.as_deref(), quality)?;
+            (read, link.then_some(path))
         }
     };
+    let ReadPicture { picture, pdf: paper, sizes } = read;
     let (pdf, paper) = match paper {
         Some((doc, mm)) => (Some(doc), Some(mm)),
         None => (None, None),
@@ -17561,7 +17603,7 @@ fn image(s: &mut Session, p: &Value) -> R {
         (Some(w), ..) => w,
         (None, Some([mm, _]), _) if on_paper => mm * shown,
         (None, Some([mm, _]), Some(v)) => mm * crate::graphics::scale_of(&s.model, v) * shown,
-        _ => w as f64 * if on_paper { crate::photos::SCREEN_PX } else { 10.0 } * shown,
+        _ => sizes.map_or(w, |s| s.standard.0) as f64 * if on_paper { crate::photos::SCREEN_PX } else { 10.0 } * shown,
     };
     let angle = picture_angle(angle_param(c, p, "angle")?.unwrap_or(0.0));
     let page = paper.map(|_| page.unwrap_or(1));
@@ -17592,6 +17634,9 @@ fn image(s: &mut Session, p: &Value) -> R {
     let missing = m.pdfs.get(&id).map(|d| d.missing_fonts().to_vec()).unwrap_or_default();
     let new = m.insert(Element::Image(placed));
     let mut out = json!({"id": new, "picture": id, "size": [w, h], "width": width, "height": height});
+    if let Some(sizes) = sizes.filter(|s| s.reduced()) {
+        out["original_size"] = json!(sizes.original);
+    }
     if !missing.is_empty() {
         out["missing_fonts"] = json!(missing);
     }
@@ -17625,7 +17670,8 @@ fn reload_image(s: &mut Session, p: &Value) -> R {
     // A PDF's page: the one asked for, else the one it was.
     let pdf = ext(Path::new(&path)) == "pdf";
     let page = if pdf { page_param(c, p)?.or(was_page).or(Some(1)) } else { page_param(c, p)? };
-    let (picture, pdf) = read_picture(c, s, &path, page, None)?;
+    let ReadPicture { picture, pdf, sizes } = read_picture(c, s, &path, page, None, image_quality(c, p)?)?;
+    let size = picture.size();
     let new = picture.id();
     let m = s.model_mut();
     m.images.entry(new.clone()).or_insert(picture);
@@ -17648,6 +17694,10 @@ fn reload_image(s: &mut Session, p: &Value) -> R {
         m.pdfs.remove(&old);
     }
     let mut out = json!({"picture": new, "images": of_it});
+    if let Some(sizes) = sizes.filter(|s| s.reduced()) {
+        out["original_size"] = json!(sizes.original);
+        out["size"] = json!(size);
+    }
     if let Some(missing) = m.pdfs.get(&new).map(|d| d.missing_fonts()).filter(|f| !f.is_empty()) {
         out["missing_fonts"] = json!(missing);
     }

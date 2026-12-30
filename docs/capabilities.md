@@ -295,7 +295,7 @@ How do I open, save, recover and publish a project, and export it as IFC, PDF, D
 
 How do I link other models and bring in drawings, pictures, PDFs and point clouds?
 
-- Commands: `link`, `links`, `reload`, `reload_from`, `unload`, `import_cad`, `cad_layers`, `reload_cad`, `cad_query`, `dxf_layers`, `image`, `picture`, `reload_image`, `pdf_pages`, `point_cloud`, `point_cloud_index`
+- Commands: `link`, `links`, `reload`, `reload_from`, `unload`, `import_cad`, `cad_layers`, `reload_cad`, `cad_query`, `dxf_layers`, `image`, `picture`, `reload_image`, `image_sizes`, `pdf_pages`, `point_cloud`, `point_cloud_index`
 - Docs: `docs/areas/cad-import.md`, `docs/areas/point-clouds.md`
 
 ## coordination
