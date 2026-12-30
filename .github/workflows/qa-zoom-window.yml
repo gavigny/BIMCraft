@@ -1,0 +1,84 @@
+name: Annotation zoom desktop comparison
+on:
+  push:
+    branches: [qa/zoom-window-same-runner]
+permissions:
+  contents: read
+jobs:
+  desktop:
+    if: github.repository == 'gavigny/BIMCraft'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 5a39982d7ca2af47a4972fec439d1b66e6d9bfe3
+          path: before
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 108989000c3b35dad6350ff144df32c0978badc1
+          path: after
+          persist-credentials: false
+      - name: Set up the same software renderer for both builds
+        run: |
+          set -euo pipefail
+          sudo fallocate -l 12G /swap-build && sudo chmod 600 /swap-build && sudo mkswap /swap-build && sudo swapon /swap-build
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxrandr-dev libxi-dev libgl1-mesa-dev mesa-vulkan-drivers libvulkan1 libegl1 libgl1-mesa-dri
+          rustup update stable --no-self-update
+          lscpu | grep -E 'Model name|CPU\(s\)'
+      - name: Build the desktop tests twice with the same harness
+        run: |
+          set -euo pipefail
+          export CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target"
+          for side in before after; do
+            (
+              cd "$side"
+              git rev-parse HEAD
+              cp ../.github/qa/captures_zoom.rs crates/ui-egui/src/tests/captures_zoom.rs
+              printf '\nmod captures_zoom;\n' >> crates/ui-egui/src/tests.rs
+              touch crates/core/src/render.rs
+              cargo +stable test --locked -p bimcraft-ui-egui --lib --config ci/fast-build.toml --no-run --message-format=json-render-diagnostics > ../"$side-build.jsonl"
+              bin=$(jq -r 'select(.reason == "compiler-artifact" and .profile.test and .executable != null) | .executable' ../"$side-build.jsonl" | tail -1)
+              test -x "$bin"
+              cp "$bin" "../$side-test"
+            )
+          done
+          sha256sum before-test after-test
+          if cmp -s before-test after-test; then exit 1; fi
+      - name: Alternate the two versions on this runner
+        run: |
+          set -euo pipefail
+          mkdir -p frames
+          run_view () {
+            local side=$1 sample=$2
+            export CAPTURES_PR="$GITHUB_WORKSPACE/frames/$side-$sample"
+            mkdir -p "$CAPTURES_PR"
+            (cd "$side/crates/ui-egui" && "$GITHUB_WORKSPACE/$side-test" --exact tests::captures_zoom::zoom)
+            test "$(wc -l < "$CAPTURES_PR/frames.txt")" -eq 8
+            awk -v side="$side" -v sample="$sample" '{print "FRAME", side, sample, $1, $2, $3}' "$CAPTURES_PR/frames.txt" | tee -a frames/measurements.txt
+          }
+          for pair in 0 1 2 3 4 5 6; do
+            if ((pair % 2)); then
+              run_view after "$pair"
+              run_view before "$pair"
+            else
+              run_view before "$pair"
+              run_view after "$pair"
+            fi
+          done
+          for name in 1-plan 2-tag 5-post; do cmp "frames/before-1/$name.png" "frames/after-1/$name.png"; done
+          for name in 3-word 4-letter 6-column; do if cmp -s "frames/before-1/$name.png" "frames/after-1/$name.png"; then exit 1; fi; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-times
+          path: frames/measurements.txt
+          retention-days: 7
