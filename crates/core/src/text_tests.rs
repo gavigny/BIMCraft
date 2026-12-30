@@ -395,7 +395,7 @@ fn one_note_keeps_its_leaders_and_their_elbows_as_the_text_moves() {
 fn note_leaders_accept_old_files_and_reject_ambiguous_or_bad_geometry() {
     let (mut s, id) = with_note("Seal", "2.5mm", json!({"leader": [5, 20]}));
     let mut old = serde_json::to_value(&*s.model).unwrap();
-    old["format"] = json!(61);
+    old["format"] = json!(75);
     let (reopened, skipped) = Model::read(&old.to_string()).unwrap();
     assert!(skipped.is_empty(), "{skipped:?}");
     assert_eq!(crate::commands::element_json(&reopened, id)["leader"], json!([5.0, 20.0]));

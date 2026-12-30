@@ -129,7 +129,7 @@ ezdxf's audit, IFC4.3 and IFC2x3 with IfcOpenShell (CI validates `coverage-4x3.i
 
   **Links between pages** (`export/links.rs`). In a file that holds several views, the head of a section's, an elevation's or
   a callout's mark is a link to the view it opens: to that view on its sheet or, when the sheet isn't in the file, to its own
-  page; a reference callout's, to the drafting view it refers to, and a reference section's to the section. The reader's window comes to the view itself, not to the
+  page; a reference callout's, to the drafting view it refers to. The reader's window comes to the view itself, not to the
   paper's corner. A mark whose view isn't in the file is no link. `prepare` notes with the drawing which of its elements open a
   view and which views it prints (`Links`), since a writer knows nothing of views. Where a head stands is read off its
   primitives (`links::heads`), whatever its type or its annotation family draws; the section's line between its heads and the

@@ -403,7 +403,7 @@ text {"text":"SEAL","at":[244,190],"leaders":[[100,0],{"end":[500,0],"elbow":[38
 
 Moving the note alone keeps the listed targets and explicit elbows fixed. Automatic shoulders follow the text.
 Moving a selection together, copying, rotating or mirroring transforms the whole annotation. A single `leader`
-still travels with its note. `modify` replaces the list, and `"leaders":[]` clears it. Format 62 keeps readers
+still travels with its note. `modify` replaces the list, and `"leaders":[]` clears it. Format 76 keeps readers
 that only understand one leader from silently discarding targets. Existing single-leader notes load unchanged.
 
 A project starts
@@ -874,6 +874,14 @@ A graphics driver reset can leave draws and uploads returning success with blank
 share one device-loss callback. It requests a repaint so even a stationary 3D view switches to CPU rendering and picking.
 BIMCraft retires the lost renderer for the session and keeps the reason on the Performance page. The window itself draws
 through the same device, so the status bar asks the user to restart BIMCraft to restore the 3D view.
+
+In the interactive project and Family Editor 3D views, visible component curves gain detail after the
+camera has been still for 200 ms. Each component uses a power-of-two tolerance based on its
+apparent size. In perspective this lets nearby copies show smoother curves than distant copies.
+The current picture stays available while a worker builds the replacement. The processor and
+graphics card pick from the geometry they display, and section box fills follow the same chord
+bands. Edits carry the bands of surviving components forward. Export and sheet scenes use the
+default chord tolerance.
 
 A 3D view's **Graphic Display Options** (Revit's GD) are `View3D::display`, a `view3d::DisplayOptions`: `edges` (on unless turned
 off; only Shaded leaves them out, as Hidden Line and Wireframe always draw them), `silhouette` (an outline that many px wide, 0 to

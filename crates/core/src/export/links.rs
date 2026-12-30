@@ -108,7 +108,7 @@ impl Links {
 fn opened(m: &Model, id: Id) -> Option<(Mark, Id)> {
     match m.elements.get(id)? {
         // A reference section opens the section it refers to.
-        Element::Section(_) => Some((Mark::Section, m.section_opened(id)?)),
+        Element::Section(v) => Some((Mark::Section, v.target.map_or(Some(id), |t| m.elements.id(t))?)),
         Element::Elevation(_) => Some((Mark::Elevation, id)),
         // A reference callout opens the drafting view it refers to.
         Element::DetailView(v) => Some((Mark::Callout, v.target.map_or(Some(id), |t| m.elements.id(t))?)),
@@ -271,15 +271,6 @@ mod tests {
     }
 
     #[test]
-    fn a_reference_sections_mark_goes_to_the_section_it_refers_to() {
-        let mut s = project();
-        s.script(r#"section {"target": "Cut", "start": [-2000, 4500], "end": [10000, 4500]}"#).unwrap();
-        let file = pages(&[sheet(&s, "A101"), sheet(&s, "A102")], &PageSetup::default());
-        // Both ends of both marks, to one place.
-        assert!(file[0].len() == 4 && file[0].iter().all(|l| (l.page, l.at) == (1, file[0][0].at)), "{:?}", file[0]);
-    }
-
-    #[test]
     fn a_view_that_isnt_in_the_file_has_no_link() {
         let s = project();
         let file = pages(&[sheet(&s, "A101"), sheet(&s, "A103")], &PageSetup::default());
@@ -315,6 +306,15 @@ mod tests {
         assert_eq!(file[0].iter().map(|l| l.page).collect::<Vec<_>>(), [1, 2], "{:?}", file[0]);
         // The bubble, 8 mm across, not the outline of the fragment, 20 mm on this paper.
         assert!(file[0].iter().all(|l| (8.0..12.0).contains(&l.area[2]) && (8.0..12.0).contains(&l.area[3])), "{:?}", file[0]);
+    }
+
+    #[test]
+    fn a_reference_sections_heads_go_to_the_section_it_refers_to() {
+        let mut s = project();
+        s.script(r#"section {"target": "Cut", "start": [5000, -2000], "end": [5000, 8000]}"#).unwrap();
+        let file = pages(&[sheet(&s, "A101"), sheet(&s, "A102")], &PageSetup::default());
+        assert_eq!(file[0].iter().map(|l| l.page).collect::<Vec<_>>(), [1; 4], "the section's two heads and the mark's: {:?}", file[0]);
+        assert!(file[0].iter().all(|l| l.says == "A102 - Sections" && l.at == file[0][0].at), "{:?}", file[0]);
     }
 
     #[test]
