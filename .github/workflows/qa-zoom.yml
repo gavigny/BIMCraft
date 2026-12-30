@@ -1,0 +1,112 @@
+name: Annotation zoom
+on:
+  push:
+    branches: [qa/annotation-zoom]
+permissions:
+  contents: read
+concurrency:
+  group: qa-zoom
+  cancel-in-progress: true
+env:
+  BASE: 5a39982d7ca2af47a4972fec439d1b66e6d9bfe3
+  FIX: fix/annotation-zoom-proportions
+  CARGO_INCREMENTAL: 0
+jobs:
+  speed:
+    if: github.repository == 'gavigny/BIMCraft'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {ref: "${{ env.BASE }}", path: base, persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {ref: "${{ env.FIX }}", path: fix, persist-credentials: false}
+      - name: Build
+        env: {CARGO_PROFILE_RELEASE_LTO: "off", CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 16}
+        run: |
+          rustup update stable --no-self-update
+          for t in base fix; do
+            cp .github/qa/zoom_bench.rs $t/crates/core/examples/zoom_bench.rs
+            (cd $t && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo +stable build --release --locked -p bimcraft-core --example zoom_bench)
+            cp target/release/examples/zoom_bench bench-$t
+          done
+      - name: Measure, turn about
+        run: |
+          nproc
+          for i in 1 2 3; do ./bench-base before; ./bench-fix after; done | tee speed.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: speed, path: speed.txt}
+
+  window:
+    if: github.repository == 'gavigny/BIMCraft'
+    name: window (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: before, ref: 5a39982d7ca2af47a4972fec439d1b66e6d9bfe3}
+          - {name: after, ref: fix/annotation-zoom-proportions}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {ref: "${{ matrix.ref }}", path: source, persist-credentials: false}
+      - name: Swap
+        run: sudo fallocate -l 12G /swap-build && sudo chmod 600 /swap-build && sudo mkswap /swap-build && sudo swapon /swap-build
+      - name: Libraries and a software renderer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxrandr-dev libxi-dev libgl1-mesa-dev mesa-vulkan-drivers libvulkan1 libegl1 libgl1-mesa-dri
+          rustup update stable --no-self-update
+      - name: Draw
+        working-directory: source
+        env:
+          CARGO_PROFILE_DEV_DEBUG: 0
+          CAPTURES_PR: ${{ github.workspace }}/results
+        run: |
+          mkdir -p "$CAPTURES_PR"
+          cp ../.github/qa/captures_zoom.rs crates/ui-egui/src/tests/captures_zoom.rs
+          printf '\nmod captures_zoom;\n' >> crates/ui-egui/src/tests.rs
+          cargo +stable test --locked -p bimcraft-ui-egui --lib --config ci/fast-build.toml -- captures_zoom::
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "window-${{ matrix.name }}", path: results/, retention-days: 10}
+
+  # Each new test has to fail without the part of the change it is for, and pass with all of it.
+  tests:
+    if: github.repository == 'gavigny/BIMCraft'
+    name: tests (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: whole change, fails: "", edit: "true"}
+          - {name: size held again, fails: "annotation_keeps_its_size a_line_a_tags_family", edit: "sed -i 's/paper_of(n, scale).max(1e-6)/((n * scale \\/ sheet::DENSITY) as f32).clamp(0.1, 10.0)/' crates/core/src/render.rs"}
+          - {name: tags no farther, fails: "a_line_a_tags_family", edit: "sed -i 's/^const TAG_REACH: f64 = 200.0/const TAG_REACH: f64 = 0.0/' crates/core/src/render.rs"}
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: "${{ env.FIX }}", persist-credentials: false}
+      - name: Swap
+        run: sudo fallocate -l 12G /swap-build && sudo chmod 600 /swap-build && sudo mkswap /swap-build && sudo swapon /swap-build
+      - name: Test
+        env: {FAILS: "${{ matrix.fails }}"}
+        run: |
+          rustup update stable --no-self-update
+          ${{ matrix.edit }}
+          git diff --stat
+          cargo +stable test --locked --config ci/fast-build.toml -p bimcraft-core --lib --no-run
+          for t in annotation_keeps_its_size a_line_a_tags_family; do
+            if cargo +stable test --locked --config ci/fast-build.toml -p bimcraft-core --lib -- $t > $t.log 2>&1; then got=pass; else got=fail; fi
+            tail -25 $t.log
+            grep -q 'running 1 test' $t.log || { echo "$t did not run"; exit 1; }
+            case " $FAILS " in *" $t "*) want=fail;; *) want=pass;; esac
+            echo "$t: $got, wanted $want"
+            [ $got = $want ]
+          done
