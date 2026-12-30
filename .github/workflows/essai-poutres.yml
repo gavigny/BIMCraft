@@ -1,0 +1,57 @@
+# A trial of the framing systems of beams, on this fork's one BIMCraft for Windows. On this fork only, never sent upstream.
+name: Essai reseaux de poutres
+on:
+  push:
+    branches: [essai/reseaux-poutres]
+permissions:
+  contents: read
+concurrency:
+  group: essai-reseaux-poutres
+  cancel-in-progress: true
+jobs:
+  windows:
+    if: github.repository == 'gavigny/BIMCraft'
+    name: Windows installer
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: rustup update stable && rustup default stable
+      - name: Build
+        env:
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+        run: cargo build --release --locked --target x86_64-pc-windows-msvc -p bimcraft -p bimcraft-cli
+      - name: Installer
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          dotnet tool install --global wix --version 5.0.2
+          $wix = "$env:USERPROFILE\.dotnet\tools\wix.exe"
+          & $wix extension add -g WixToolset.UI.wixext/5.0.2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $wix build packaging/windows/bimcraft.wxs -arch x64 -ext WixToolset.UI.wixext -d Version=$($version.Split('-')[0]) -d BinDir=target\x86_64-pc-windows-msvc\release -o bimcraft-essai-x64.msi
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-FileHash bimcraft-essai-x64.msi | Format-List
+      - uses: actions/upload-artifact@v4
+        with: {name: bimcraft-essai-x64, path: bimcraft-essai-x64.msi, retention-days: 14}
+  linux:
+    if: github.repository == 'gavigny/BIMCraft'
+    name: Linux (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: clippy, run: "cargo clippy --locked --workspace --all-targets -- -D warnings"}
+          - {name: core, run: "cargo test --locked --no-fail-fast --config ci/fast-build.toml -p bimcraft-core --test framing_beams && cargo test --locked --no-fail-fast --config ci/fast-build.toml -p bimcraft-core --lib -- framing leader format a_file_of"}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: |
+          sudo fallocate -l 12G /swap-build && sudo chmod 600 /swap-build && sudo mkswap /swap-build && sudo swapon /swap-build
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxrandr-dev libxi-dev libgl1-mesa-dev
+          rustup update stable && rustup default stable && rustup component add clippy
+      - run: ${{ matrix.run }}
