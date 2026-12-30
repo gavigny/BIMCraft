@@ -40,6 +40,8 @@ pub struct SystemDialog {
     /// What the system says itself of the beams it lays, kept as it is.
     beam_type: Option<String>,
     layout: Option<bimcraft_core::framing::Layout>,
+    /// How far in from its edges the first and the last of them lie.
+    ends: [Option<f64>; 2],
     rule: String,
     material: String,
     direction: String,
@@ -113,6 +115,7 @@ impl SystemDialog {
             kind: kind.name().to_string(),
             beam_type: rule.beam_type.clone(),
             layout: rule.layout,
+            ends: [rule.start, rule.end],
             rule: rule.framing_type.clone().unwrap_or_default(),
             material: rule.material.clone().unwrap_or_default(),
             direction: rule.direction.clone().unwrap_or_default(),
@@ -149,6 +152,8 @@ impl SystemDialog {
             framing_type: (!self.rule.is_empty()).then(|| self.rule.clone()),
             beam_type: self.beam_type.clone(),
             layout: self.layout,
+            start: self.ends[0],
+            end: self.ends[1],
             ..FramingRule::default()
         };
         rule.spacing = self.length(SPACING, t("Spacing"))?;

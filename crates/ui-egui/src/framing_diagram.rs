@@ -27,17 +27,9 @@ pub(crate) enum On {
 }
 
 impl On {
-    pub(crate) const ALL: [On; 4] = [On::Walls, On::Floors, On::Roofs, On::Contours];
-
-    /// What its tab is called.
-    pub(crate) fn name(self) -> &'static str {
-        match self {
-            On::Walls => "Walls",
-            On::Floors => msg!("Floors"),
-            On::Roofs => msg!("Roofs"),
-            On::Contours => msg!("Drawn Contours"),
-        }
-    }
+    /// What a rule is given to, each with a tab of its own in the rule's window. A framing system's contour is no such thing: a
+    /// rule opened from one shows what its contour takes, and no tabs.
+    pub(crate) const TABS: [(On, &str); 3] = [(On::Walls, "Walls"), (On::Floors, msg!("Floors")), (On::Roofs, msg!("Roofs"))];
 
     /// The roles its members have, the first the one there are most of.
     pub(crate) fn roles(self) -> &'static [Role] {
@@ -452,7 +444,8 @@ pub(crate) fn layout_contour(t: &FramingType) -> Vec<(Part, [f64; 4])> {
     let th = t.thickness.clamp(10.0, 120.0) * SCALE.thicker;
     let ring = |[x0, y0, x1, y1]: [f64; 4]| vec![P2(x0, y0), P2(x1, y0), P2(x1, y1), P2(x0, y1)];
     // Up the picture, as a floor's: no closer than two members, so it never runs solid.
-    let grid = beams::Grid { width: th, spacing: t.spacing.max(2.0 * th).max(100.0), layout: t.layout, direction: 90.0, set_back: 0.0 };
+    let spacing = t.spacing.max(2.0 * th).max(100.0);
+    let grid = beams::Grid { width: th, spacing, layout: t.layout, direction: 90.0, start: None, end: None };
     let across = |holes: &[Vec<P2>]| beams::lines(&ring([0.0, 0.0, SCALE.long, FLOOR]), holes, &grid).unwrap_or_default();
     let ([w, l], [x, y]) = (STAIR, STAIR_AT);
     // Its opening is over one of them, so what it cuts is the same on both its sides.

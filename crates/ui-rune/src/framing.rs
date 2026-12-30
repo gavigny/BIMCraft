@@ -127,6 +127,8 @@ pub fn start_rule(m: &Model, type_name: Option<&str>) -> FramingRule {
             density: None,
             beam_type: None,
             layout: None,
+            start: None,
+            end: None,
         },
         None => FramingRule {
             framing_type: None,
@@ -142,6 +144,8 @@ pub fn start_rule(m: &Model, type_name: Option<&str>) -> FramingRule {
             density: None,
             beam_type: None,
             layout: None,
+            start: None,
+            end: None,
         },
     }
 }

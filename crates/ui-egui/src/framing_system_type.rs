@@ -1,7 +1,8 @@
-//! A Framing System type in Type Properties: what its systems are made of, its rows and the picture beside them. One that lays
-//! beams has the beam type it lays (one of the project's, whose own Type Properties open from here), how far apart, measured
-//! from where and the way they run, with a bay of them in plan and in section as typed so far; one of studs, joists or rafters
-//! has the Framing Rule it follows, and that rule's members in the same picture.
+//! A Framing System type in Type Properties: its rows and the picture beside them. It lays beams, steel, concrete or timber
+//! alike: it has the beam type it lays (one of the project's, whose own Type Properties open from here), where the first and the
+//! last lie, how far apart the ones between them are, measured from where, and the way they run, with a bay of them in plan and
+//! in section as typed so far. One that follows a Framing Rule instead has that rule, whose members are in the same picture, and
+//! can be made to lay beams.
 
 use bimcraft_core::framing::{Layout, beams};
 use bimcraft_core::geom::P2;
@@ -36,18 +37,46 @@ enum Way {
 const WAYS: [(Way, &str); 3] =
     [(Way::Horizontal, msg!("Horizontal")), (Way::Vertical, msg!("Vertical")), (Way::Angle, msg!("At an Angle"))];
 const LAYOUTS: [(Layout, &str); 3] = [(Layout::Start, msg!("Start")), (Layout::End, msg!("End")), (Layout::Centre, msg!("Centre"))];
-/// What systems are made of: beams (true), or the members of a Framing Rule.
-const MADE_OF: [(bool, &str); 2] = [(true, msg!("Beams")), (false, msg!("Studs, Joists or Rafters"))];
+/// What the systems of a type that follows a Framing Rule may be made of: beams (true), or that rule's members.
+const MADE_OF: [(bool, &str); 2] = [(true, msg!("Beams")), (false, msg!("Framing Rule"))];
+
+/// A length as the type has it, as shown and as typed: read back only once it is typed over.
+struct Length {
+    was: Option<f64>,
+    shown: String,
+    typed: String,
+}
+
+impl Length {
+    fn new(m: &Model, was: Option<f64>) -> Length {
+        let shown = was.map_or_else(String::new, |x| m.field(x));
+        Length { was, typed: shown.clone(), shown }
+    }
+
+    /// The length typed under `label`, none where it is left blank.
+    fn read(&self, label: &str, units: Units) -> Result<Option<f64>, String> {
+        let typed = self.typed.trim();
+        if self.typed == self.shown {
+            return Ok(self.was);
+        }
+        if typed.is_empty() {
+            return Ok(None);
+        }
+        units.parse(typed).map(Some).ok_or_else(|| tf("{}: `{}` is not a length", &[t(label), typed]))
+    }
+}
 
 /// A Framing System type's own rows, as typed and picked.
 pub(crate) struct SystemRows {
+    /// Whether it follows a Framing Rule as the window opens: only then is there a choice of what it is made of.
+    ruled: bool,
     /// Whether its systems lay beams; else they follow its Framing Rule.
     beams: bool,
     beam_type: String,
-    /// How far apart they are, as the type has it, as shown and as typed: read back only once it is typed over.
-    spacing: f64,
-    shown: String,
-    typed: String,
+    /// How far in from the edges of a contour the first and the last beam lie; blank, just inside.
+    start: Length,
+    end: Length,
+    spacing: Length,
     layout: Layout,
     way: Way,
     angle: String,
@@ -70,19 +99,18 @@ impl SystemRows {
     pub(crate) fn new(m: &Model, name: &str) -> SystemRows {
         let ty = m.types.framing_system.get(name).cloned().unwrap_or_default();
         let beams = ty.lays_beams() || !ty.complete();
-        let spacing = ty.spacing.unwrap_or_else(beams::default_spacing);
         let degrees = beams::bearing(ty.direction.as_deref()).unwrap_or(0.0);
-        let shown = m.field(spacing);
         SystemRows {
+            ruled: !beams,
             beams,
+            start: Length::new(m, ty.start),
+            end: Length::new(m, ty.end),
+            spacing: Length::new(m, Some(ty.spacing.unwrap_or(beams::SPACING))),
             beam_type: ty
                 .beam_type
                 .filter(|n| !n.trim().is_empty())
                 .or_else(|| m.default_type("beam").map(String::from))
                 .unwrap_or_default(),
-            spacing,
-            typed: shown.clone(),
-            shown,
             layout: ty.layout.unwrap_or_default(),
             way: match beams::direction_name(degrees).as_str() {
                 "x" => Way::Horizontal,
@@ -100,7 +128,9 @@ impl SystemRows {
         if group != "Construction" {
             return;
         }
-        pick(tb, t(msg!("Made Of")), &mut self.beams, &MADE_OF);
+        if self.ruled {
+            pick(tb, t(msg!("Made Of")), &mut self.beams, &MADE_OF);
+        }
         if !self.beams {
             self.rule_row(tb, m);
             return;
@@ -117,7 +147,9 @@ impl SystemRows {
                 self.ask = Some(Ask::EditBeamType);
             }
         });
-        tb.text(t("Spacing"), &mut self.typed, m.units.name());
+        tb.text(t("Start Offset"), &mut self.start.typed, m.units.name());
+        tb.text(t("Spacing"), &mut self.spacing.typed, m.units.name());
+        tb.text(t("End Offset"), &mut self.end.typed, m.units.name());
         pick(tb, t("Layout"), &mut self.layout, &LAYOUTS);
         pick(tb, t("Direction"), &mut self.way, &WAYS);
         if self.way == Way::Angle {
@@ -178,17 +210,16 @@ impl SystemRows {
             return Err(t(msg!("Choose a Beam Type")).to_string());
         }
         p["beam_type"] = json!(self.beam_type);
+        p["start"] = json!(self.start.read("Start Offset", units)?);
         p["spacing"] = json!(self.spacing(units)?);
+        p["end"] = json!(self.end.read("End Offset", units)?);
         p["layout"] = json!(self.layout);
         p["direction"] = json!(beams::direction_name(self.degrees()?));
         Ok(())
     }
 
     fn spacing(&self, units: Units) -> Result<f64, String> {
-        if self.typed == self.shown {
-            return Ok(self.spacing);
-        }
-        units.parse(&self.typed).ok_or_else(|| tf("{}: `{}` is not a length", &[t("Spacing"), self.typed.trim()]))
+        self.spacing.read("Spacing", units)?.ok_or_else(|| tf("{}: `{}` is not a length", &[t("Spacing"), ""]))
     }
 
     fn degrees(&self) -> Result<f64, String> {
@@ -212,16 +243,19 @@ impl SystemRows {
                 }
                 None => vec![block(ty.width, depth)],
             };
+            let sound = |x: &f64| x.is_finite() && *x > 0.0;
+            let edge = |x: &Length, label: &str| x.read(label, m.units).unwrap_or(x.was).filter(|x| x.is_finite() && *x >= 0.0);
             return Some(Bay {
                 name: self.beam_type.clone(),
                 depth,
                 section,
                 grid: beams::Grid {
                     width: ty.width,
-                    spacing: self.spacing(m.units).ok().filter(|x| x.is_finite() && *x > 0.0).unwrap_or(self.spacing),
+                    spacing: self.spacing(m.units).ok().filter(sound).or(self.spacing.was.filter(sound)).unwrap_or(beams::SPACING),
                     layout: self.layout,
                     direction: self.degrees().unwrap_or(0.0),
-                    set_back: 0.0,
+                    start: edge(&self.start, "Start Offset"),
+                    end: edge(&self.end, "End Offset"),
                 },
             });
         }
@@ -230,7 +264,7 @@ impl SystemRows {
             name: self.framing_type.clone(),
             depth: rule.depth,
             section: vec![block(rule.thickness, rule.depth)],
-            grid: beams::Grid { width: rule.thickness, spacing: rule.spacing, layout: rule.layout, direction: 0.0, set_back: 0.0 },
+            grid: beams::Grid { width: rule.thickness, spacing: rule.spacing, layout: rule.layout, direction: 0.0, start: None, end: None },
         })
     }
 
@@ -309,6 +343,19 @@ impl Bay {
         let mut edge = ring.map(at).to_vec();
         edge.push(at(ring[0]));
         p.extend(Shape::dashed_line(&edge, Stroke::new(1.0, pal().muted), 5.0, 3.0));
+        // How far in the first and the last lie, where it says and an edge runs along them.
+        if let [first, .., last] = laid.as_slice()
+            && self.grid.direction.rem_euclid(90.0) == 0.0
+        {
+            for (line, given, other) in [(first, self.grid.start, last), (last, self.grid.end, first)] {
+                if let Some(given) = given.filter(|x| *x > half) {
+                    let from = line.start + (line.end - line.start) * 0.25;
+                    let across = (line.end - line.start).unit().perp();
+                    let out = if (line.start - other.start).dot(across) < 0.0 { -given } else { given };
+                    dimension(&p, at(from), at(from + across * out), given, m);
+                }
+            }
+        }
         // The spacing, between the two nearest the middle that stand one apart.
         let apart = laid.windows(2).enumerate().filter(|(_, w)| (w[1].station - w[0].station - self.grid.spacing).abs() < 1.0);
         let middle = laid.len() / 2;

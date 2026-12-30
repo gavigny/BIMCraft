@@ -1,37 +1,47 @@
-//! Framing systems that lay beams: the project's own beams, of one of its beam types, side by side across a contour. The type
-//! (`FramingSystemType::beam_type`, with its `spacing`, `layout` and `direction`) says what every system of it lays, and a
-//! system's `rule` what it lays otherwise. Its beams are elements like any other beam, so schedules, tags, quantities and IFC
-//! have them as they have the others. A system of studs, plates and headers follows a Framing Rule instead ([`super`]).
+//! Framing systems that lay beams: the project's own beams, of one of its beam types (steel, concrete or timber alike), side by
+//! side across a contour: one at its start, one at its end, and one every spacing between them. The type
+//! (`FramingSystemType::beam_type`, with its `start`, `spacing`, `end`, `layout` and `direction`) says what every system of it
+//! lays, and a system's `rule` what it lays otherwise. Its beams are elements like any other beam, so schedules, tags,
+//! quantities and IFC have them as they have the others. A system of studs, plates and headers follows a Framing Rule instead
+//! ([`super`]).
 //!
 //! What a system lays is worked out from the model whenever it is asked for ([`laid`]). After each command the systems whose
-//! answer changed have their beams laid again ([`keep`]): the system's own settings, its type, its beam type, its contour or
-//! the level it lies at, whatever command changed them, and in that command's undo step. A beam keeps its id and GUID while
-//! the system has a place for it, so its tags and dimensions stay; one changed or deleted by hand stays so until the system
-//! next changes.
+//! answer changed follow it ([`keep`]), whatever command changed it and in that command's undo step. Laid otherwise (another
+//! spacing, start, end, layout, direction or contour), a system lays all its beams again ([`lay`]), each keeping its id and
+//! GUID while there is a place for it, so its tags and dimensions stay. Whatever else changes, its beam type, its level or
+//! where it stands, goes to the beams it has ([`follow`]): those deleted by hand stay out, and those moved, shortened or given
+//! another type by hand stay so. An opening is made that way, or by a hole drawn in the contour; those of the floor that hosts a
+//! system cut none of its beams.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value, json};
 
-use super::{FramingType, Layout};
+use super::Layout;
 use crate::engine::Session;
-use crate::geom::{P2, micron};
-use crate::model::{Element, FramingSystem, FramingSystemType, Guid, Id, Justify, Model, Run, SystemKind, TOL};
+use crate::geom::{P2, Similarity, micron};
+use crate::model::{Element, FramingSystem, FramingSystemType, Guid, Id, Justify, MAX_COORD, Model, Run, SystemKind, TOL};
 use crate::phasing::{CREATED, DEMOLISHED, OPTION};
 use crate::walls;
 
 /// The most members a system may lay.
 pub const MAX_MEMBERS: usize = 5000;
+/// How far apart a system's beams stand until it says, mm.
+pub const SPACING: f64 = 1200.0;
+/// How far apart two points may be and still be one, mm: what rounding leaves of a contour that was turned.
+const SAME: f64 = 0.1;
 
 /// What a system of beams lays: its beam type, how far apart its beams stand and what that is measured from, the way they
-/// run, in degrees from east, 0 up to 180, and how far the first and the last stand in from the edges of its contour.
+/// run, in degrees from east, 0 up to 180, and how far in from the edges of its contour the first and the last stand
+/// ([`Grid`]).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     pub beam_type: String,
     pub spacing: f64,
     pub layout: Layout,
     pub direction: f64,
-    pub set_back: f64,
+    pub start: Option<f64>,
+    pub end: Option<f64>,
 }
 
 /// What system `sys` lays, its own settings over its type's; none, it lays no beams: it follows a Framing Rule, or holds
@@ -43,16 +53,12 @@ pub fn settings(m: &Model, sys: &FramingSystem) -> Option<Settings> {
     let direction = sys.rule.direction.as_deref().or_else(|| t.and_then(|t| t.direction.as_deref()));
     Some(Settings {
         beam_type,
-        spacing: sys.rule.spacing.or_else(|| t.and_then(|t| t.spacing)).unwrap_or_else(default_spacing),
+        spacing: sys.rule.spacing.or_else(|| t.and_then(|t| t.spacing)).unwrap_or(SPACING),
         layout: sys.rule.layout.or_else(|| t.and_then(|t| t.layout)).unwrap_or_default(),
         direction: bearing(direction).unwrap_or(0.0),
-        set_back: sys.rule.offset.unwrap_or(0.0).max(0.0),
+        start: sys.rule.start.or_else(|| t.and_then(|t| t.start)),
+        end: sys.rule.end.or_else(|| t.and_then(|t| t.end)),
     })
-}
-
-/// How far apart a system's beams stand until it says: as a framing type's members do.
-pub fn default_spacing() -> f64 {
-    FramingType::default().spacing
 }
 
 /// The degrees from east, 0 up to 180, of a direction as a type or a system gives it: `x` (east, as none), `y` (north) or a
@@ -98,14 +104,16 @@ fn axes(degrees: f64) -> (P2, P2) {
 }
 
 /// Members side by side: how wide each is, how far apart their axes, measured from where, the way they run in degrees from
-/// east, and how far the first and the last stand in from the contour's edges.
+/// east, and how far in from the contour's edges the axes of the first (`start`) and the last (`end`) lie: none, half a
+/// member, which puts it just inside the edge.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Grid {
     pub width: f64,
     pub spacing: f64,
     pub layout: Layout,
     pub direction: f64,
-    pub set_back: f64,
+    pub start: Option<f64>,
+    pub end: Option<f64>,
 }
 
 /// A member of a [`Grid`]: how far along the spacing its axis lies, which piece of it this is where the contour cuts it in
@@ -118,8 +126,8 @@ pub struct Line {
     pub end: P2,
 }
 
-/// The members `grid` lays across `ring`, less `holes`: the first and the last half their width inside its edges, and one
-/// every spacing between them.
+/// The members `grid` lays across `ring`, less `holes`: the first and the last at its start and its end, and one every
+/// spacing between them.
 pub fn lines(ring: &[P2], holes: &[Vec<P2>], grid: &Grid) -> Result<Vec<Line>, String> {
     if ring.len() < 3 {
         return Err("its contour has fewer than three points".into());
@@ -132,13 +140,16 @@ pub fn lines(ring: &[P2], holes: &[Vec<P2>], grid: &Grid) -> Result<Vec<Line>, S
     let local = |ring: &[P2]| ring.iter().map(|p| P2(p.dot(along), p.dot(across))).collect::<Vec<P2>>();
     let (ring, holes) = (local(ring), holes.iter().map(|h| local(h)).collect::<Vec<_>>());
     let (lo, hi) = ring.iter().fold((f64::MAX, f64::MIN), |(lo, hi), p| (lo.min(p.1), hi.max(p.1)));
-    if !(lo.is_finite() && hi.is_finite() && grid.width.is_finite() && grid.set_back.is_finite()) {
+    let edge = |given: Option<f64>| given.unwrap_or(grid.width.max(0.0) / 2.0);
+    let (mut first, mut last) = (lo + edge(grid.start), hi - edge(grid.end));
+    if ![lo, hi, first, last].iter().all(|x| x.is_finite()) {
         return Err("its contour has no finite extent".into());
     }
-    // A contour narrower than one member gets one in its middle.
-    let inset = (grid.width.max(0.0) / 2.0).min((hi - lo) / 2.0) + grid.set_back.max(0.0);
-    let middle = (lo + hi) / 2.0;
-    let (first, last) = ((lo + inset).min(middle), (hi - inset).max(middle));
+    // With no room for two, one lies in the middle.
+    if last < first {
+        first = (first + last) / 2.0;
+        last = first;
+    }
     let over = || format!("its contour needs more than {MAX_MEMBERS} members: use a wider spacing");
     let mut stations = vec![first];
     if last - first > 0.01 {
@@ -158,8 +169,10 @@ pub fn lines(ring: &[P2], holes: &[Vec<P2>], grid: &Grid) -> Result<Vec<Line>, S
         stations.push(last);
     }
     let mut out = Vec::new();
-    for station in stations {
-        for (piece, (a, b)) in spans(&ring, &holes, station).into_iter().enumerate() {
+    for station in stations.into_iter().filter(|s| (lo - 0.01..=hi + 0.01).contains(s)) {
+        // One along an edge is as long as the contour is there.
+        let inside = station.max(lo + 0.01).min(hi - 0.01);
+        for (piece, (a, b)) in spans(&ring, &holes, inside).into_iter().enumerate() {
             if b - a < TOL {
                 continue;
             }
@@ -220,6 +233,12 @@ pub fn contour(m: &Model, sys: &FramingSystem) -> Option<(Vec<P2>, Vec<Vec<P2>>)
     }
 }
 
+/// What a system's beams are laid across: its contour, and the holes drawn in it. The openings of its host cut none of them.
+fn across(m: &Model, sys: &FramingSystem) -> Option<(Vec<P2>, Vec<Vec<P2>>)> {
+    let drawn = sys.envelope.is_none() && sys.outline.as_ref().is_some_and(|o| o.len() >= 3);
+    contour(m, sys).map(|(ring, holes)| (ring, if drawn { holes } else { Vec::new() }))
+}
+
 /// The level a system's beams stand on and how high over it their tops are: its own, else under the floor it is hosted on,
 /// else the top of the box its grips gave it, over the highest level under that; else the lowest level.
 pub fn stands_on(m: &Model, sys: &FramingSystem) -> Option<(Guid, f64)> {
@@ -255,13 +274,22 @@ pub fn heights(m: &Model, sys: &FramingSystem) -> Option<(f64, f64)> {
     Some((top - depth, top))
 }
 
-/// The beams a system lays: of what type, on which level with their tops how high over it, and each one's ends; and why it
-/// lays none, where it has no contour to lay them across yet.
+/// What beams are laid across, and how: a contour, the holes drawn in it, and their grid.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Bay {
+    pub ring: Vec<P2>,
+    pub holes: Vec<Vec<P2>>,
+    pub grid: Grid,
+}
+
+/// The beams a system lays: of what type, on which level with their tops how high over it, across what, and each one's ends;
+/// and why it lays none, where it has no contour to lay them across yet.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Laid {
     pub beam_type: String,
     pub level: Guid,
     pub offset: f64,
+    pub bay: Option<Bay>,
     pub lines: Vec<(P2, P2)>,
     pub note: Option<String>,
 }
@@ -277,18 +305,18 @@ pub fn laid(m: &Model, sys: &FramingSystem) -> Option<Result<Laid, String>> {
             .and_then(|t| t.get(&set.beam_type))
             .ok_or_else(|| format!("there's no beam type `{}`", set.beam_type))?;
         let (level, offset) = stands_on(m, sys).ok_or("the project has no level to lay its beams on")?;
-        let (found, note) = match contour(m, sys) {
-            Some((ring, holes)) => {
-                let grid =
-                    Grid { width: t.width, spacing: set.spacing, layout: set.layout, direction: set.direction, set_back: set.set_back };
-                let found = lines(&ring, &holes, &grid)?;
-                let note = found.is_empty().then(|| "its contour left no room for a beam".to_string());
-                (found, note)
-            }
-            None => (Vec::new(), Some("it has no contour: drag its grips, edit its boundary, or give it a host".into())),
+        let bay = across(m, sys).map(|(ring, holes)| {
+            let Settings { spacing, layout, direction, start, end, .. } = set;
+            Bay { ring, holes, grid: Grid { width: t.width, spacing, layout, direction, start, end } }
+        });
+        let lines = bay.as_ref().map_or_else(|| Ok(Vec::new()), |b| lines(&b.ring, &b.holes, &b.grid))?;
+        let note = match &bay {
+            None => Some("it has no contour: drag its grips, edit its boundary, or give it a host".to_string()),
+            Some(_) if lines.is_empty() => Some("its contour left no room for a beam".to_string()),
+            Some(_) => None,
         };
-        let lines = found.into_iter().map(|l| (l.start, l.end)).collect();
-        Ok(Laid { beam_type: set.beam_type.clone(), level, offset, lines, note })
+        let lines = lines.into_iter().map(|l| (l.start, l.end)).collect();
+        Ok(Laid { beam_type: set.beam_type.clone(), level, offset, bay, lines, note })
     };
     Some(made())
 }
@@ -331,7 +359,7 @@ pub(crate) fn freed(m: &Model, id: Id, sys: &mut FramingSystem, mo: &crate::comm
         Some(Element::FramingSystem(was)) if settings(m, was).is_some() => was,
         _ => return Err("follows a Framing Rule, which works its members out from its host".into()),
     };
-    let (ring, holes) = contour(m, was).ok_or("has no contour of its own")?;
+    let (ring, holes) = across(m, was).ok_or("has no contour of its own")?;
     let (level, offset) = stands_on(m, was).ok_or("stands on no level")?;
     let taken = |ring: Vec<P2>| {
         let mut ring: Vec<P2> = ring.into_iter().map(|p| micron((mo.map)(p))).collect();
@@ -346,11 +374,106 @@ pub(crate) fn freed(m: &Model, id: Id, sys: &mut FramingSystem, mo: &crate::comm
     Ok(())
 }
 
-/// Lays system `id`'s beams as its settings now say, `was` what it had laid before: a beam still in its place is left there,
-/// the others are moved to the places left, in order, and what is over or short is deleted or made. One whose type was
-/// changed by hand keeps it in its place. A system that lays no beams any more loses those it had. Replies with how many
-/// beams were made, changed and removed.
-pub(crate) fn lay(s: &mut Session, id: Id, was: Option<&Laid>) -> Result<Value, String> {
+/// Whether two beams lie along one line, whichever way each runs.
+fn same_line((a, b): (P2, P2), (c, d): (P2, P2)) -> bool {
+    let one = |p: P2, q: P2| p.dist(q) < SAME;
+    (one(a, c) && one(b, d)) || (one(a, d) && one(b, c))
+}
+
+/// Where the beams of `was` lie in `now`, where a system lays the same ones: as far apart across the same contour, wherever
+/// that was taken. What takes a point there, and the line of `now` each of `was` is; none, where it lays others.
+fn carried(was: &Laid, now: &Laid) -> Option<(Similarity, Vec<(P2, P2)>)> {
+    let (old, new) = match (&was.bay, &now.bay) {
+        (Some(old), Some(new)) => (old, new),
+        (None, None) => return Some((Similarity::STILL, Vec::new())),
+        _ => return None,
+    };
+    let n = old.ring.len();
+    if n != new.ring.len() || was.lines.len() != now.lines.len() {
+        return None;
+    }
+    // Beams of another width are the same beams, though the edge ones, and those counted from them, stand a little elsewhere.
+    let as_wide = lines(&new.ring, &new.holes, &Grid { width: old.grid.width, ..new.grid.clone() }).ok()?;
+    if as_wide.len() != now.lines.len() {
+        return None;
+    }
+    let places = |to: &Similarity| -> Option<Vec<(P2, P2)>> {
+        let place = |(a, b): &(P2, P2)| {
+            let line = (to.at(*a), to.at(*b));
+            now.lines.get(as_wide.iter().position(|l| same_line(line, (l.start, l.end)))?).copied()
+        };
+        was.lines.iter().map(place).collect()
+    };
+    let still = old.ring.iter().zip(&new.ring).all(|(p, q)| p.dist(*q) < SAME);
+    // A box's corners are written from its lower left, wherever the first of them was turned to.
+    let firsts = if n == 4 && !still { 4 } else { 1 };
+    for mirror in [false, true].into_iter().take(if still { 1 } else { 2 }) {
+        for first in 0..firsts {
+            let corner = |i: usize| (first + if mirror { n - 1 - i } else { i }) % n;
+            let pairs: Vec<(P2, P2)> = old.ring.iter().enumerate().filter_map(|(i, p)| Some((*p, *new.ring.get(corner(i))?))).collect();
+            if let Some(to) = Similarity::of(&pairs, mirror, SAME)
+                && let Some(lines) = places(&to)
+            {
+                return Some((to, lines));
+            }
+        }
+    }
+    None
+}
+
+/// System `id` brought to what it lays now, `was` what it had laid. Where it lays the same beams, those it has go with it: to
+/// where its contour was taken, to its level and to its beam type, each as it was changed by hand, and none it no longer has is
+/// made. Else it lays them all again ([`lay`]). `before`, the model as the command found it, tells the beams the command took
+/// along itself, as Move does. Replies as [`lay`] does.
+pub(crate) fn follow(s: &mut Session, id: Id, was: Option<&Laid>, before: Option<&Model>) -> Result<Value, String> {
+    let m = &s.model;
+    let Some(Element::FramingSystem(sys)) = m.elements.get(id) else { return Err(format!("{id} is not a framing system")) };
+    let now = laid(m, sys).transpose().map_err(|e| format!("framing system {id}: {e}"))?;
+    let (Some(was), Some(now)) = (was, now) else { return lay(s, id) };
+    let Some((to, places)) = carried(was, &now) else { return lay(s, id) };
+    let by = now.offset - was.offset;
+    let up = |z: f64| ((z + by) * 1e6).round() / 1e6 + 0.0;
+    let go = |p: P2, q: P2| if p.dist(q) < 1e-3 { p } else { q };
+    let mut changed: Vec<(Id, Run)> = Vec::new();
+    for beam in beams(m, sys) {
+        let Some(old) = m.elements.get(beam).and_then(Element::run) else { continue };
+        let stood = before.and_then(|b| b.elements.get(m.guid(beam))).and_then(Element::run);
+        let mut r = old.clone();
+        if stood.is_none_or(|b| (b.start, b.end) == (old.start, old.end)) {
+            let (a, b) = (to.at(old.start), to.at(old.end));
+            let place = was.lines.iter().position(|l| same_line(*l, (old.start, old.end))).and_then(|i| places.get(i));
+            let (a, b) = match place {
+                Some(&(c, d)) if a.dist(c) <= a.dist(d) => (c, d),
+                Some(&(c, d)) => (d, c),
+                None => (micron(a), micron(b)),
+            };
+            (r.start, r.end) = (go(old.start, a), go(old.end, b));
+        }
+        if old.level == was.level && stood.is_none_or(|b| (b.level, b.offset) == (old.level, old.offset)) {
+            (r.level, r.offset, r.end_offset) = (now.level, up(old.offset), old.end_offset.map(up));
+        }
+        if old.type_name == was.beam_type {
+            r.type_name.clone_from(&now.beam_type);
+        }
+        if r != *old {
+            changed.push((beam, r));
+        }
+    }
+    let updated = changed.len();
+    if updated > 0 {
+        let m = s.model_mut();
+        for (beam, r) in changed {
+            m.elements.insert(beam, Element::Beam(r));
+        }
+    }
+    let warnings: Vec<String> = now.note.into_iter().collect();
+    Ok(json!({"created": 0, "updated": updated, "removed": 0, "warnings": warnings}))
+}
+
+/// Lays system `id`'s beams, all of them and as its settings now say, whatever was changed by hand: a beam still in its place
+/// is left there, the others are moved to the places left, in order, and what is over or short is deleted or made. A system
+/// that lays no beams any more loses those it had. Replies with how many beams were made, changed and removed.
+pub(crate) fn lay(s: &mut Session, id: Id) -> Result<Value, String> {
     let m = &s.model;
     let Some(Element::FramingSystem(sys)) = m.elements.get(id) else { return Err(format!("{id} is not a framing system")) };
     let now = laid(m, sys).transpose().map_err(|e| format!("framing system {id}: {e}"))?;
@@ -400,10 +523,9 @@ pub(crate) fn lay(s: &mut Session, id: Id, was: Option<&Laid>) -> Result<Value, 
             if !in_place {
                 (r.start, r.end) = (*a, *b);
             }
-            if !(in_place && was.is_some_and(|w| w.beam_type != old.type_name)) {
-                r.type_name.clone_from(&now.beam_type);
-            }
+            r.type_name.clone_from(&now.beam_type);
             (r.level, r.offset, r.end_offset, r.justify) = (now.level, now.offset, None, Justify::Top);
+            (r.start_extension, r.end_extension, r.roll) = (0.0, 0.0, 0.0);
             if r != *old {
                 changed.push((*beam, r));
             }
@@ -465,9 +587,9 @@ fn beam_of(laid: &Laid, start: P2, end: P2, params: BTreeMap<String, Value>) -> 
     }
 }
 
-/// Lays again the beams of each system that lays others than it did in `before`, and says whether any was: its settings, its
-/// type, its contour, its host or its level changed. One new to the project comes with its beams (a copy, an insert), or
-/// lays them.
+/// Brings each system that lays otherwise than it did in `before` to what it lays now ([`follow`]), and says whether any was:
+/// its settings, its type, its contour, its host or its level changed. One new to the project comes with its beams (a copy, an
+/// insert), or lays them.
 pub(crate) fn keep(s: &mut Session, before: &Model) -> Result<bool, String> {
     let ids: Vec<Id> = s.model.lookup().rare("framingsystem").collect();
     let mut any = false;
@@ -485,7 +607,7 @@ pub(crate) fn keep(s: &mut Session, before: &Model) -> Result<bool, String> {
         if was == now {
             continue;
         }
-        lay(s, id, was.and_then(Result::ok).as_ref())?;
+        follow(s, id, was.and_then(Result::ok).as_ref(), Some(before))?;
         any = true;
     }
     Ok(any)
@@ -513,17 +635,22 @@ pub(crate) fn turned(m: &Model, sys: &mut FramingSystem, turn: impl Fn(P2) -> P2
             Layout::End => Some(Layout::Start),
             Layout::Centre => sys.rule.layout,
         };
+        if set.start != set.end {
+            let half = m.types.runs.get("beam").and_then(|t| t.get(&set.beam_type)).map_or(0.0, |t| t.width / 2.0);
+            (sys.rule.start, sys.rule.end) = (Some(set.end.unwrap_or(half)), Some(set.start.unwrap_or(half)));
+        }
     }
 }
 
-/// Whether a type, or a system's own rule, that names both a beam type and a Framing Rule, a spacing or a direction no beam
-/// can be laid by, or a beam type the project hasn't, is refused.
+/// Why a type, or a system's own rule, can't be laid by: it names both a beam type and a Framing Rule, or a beam type the
+/// project hasn't, or a spacing, a direction, a `start` or an `end` (`ends`) there is no laying a beam by.
 fn check_settings(
     m: &Model,
     beam_type: &str,
     framing_type: Option<&str>,
     spacing: Option<f64>,
     direction: Option<&str>,
+    ends: [Option<f64>; 2],
 ) -> Result<(), String> {
     if framing_type.is_some_and(|n| !n.trim().is_empty()) {
         return Err("it has a beam type and a Framing Rule: it lays beams (`beam_type`) or follows a rule (`framing_type`)".into());
@@ -538,13 +665,20 @@ fn check_settings(
     {
         return Err(format!("the spacing of its beams must be a length above zero, not {x}"));
     }
+    for (what, x) in ["start", "end"].into_iter().zip(ends) {
+        if let Some(x) = x.filter(|x| !(0.0..=MAX_COORD).contains(x)) {
+            return Err(format!("`{what}`, how far in from its edge that beam lies, must be 0 to {MAX_COORD} mm, not {x}"));
+        }
+    }
     bearing(direction).map(|_| ())
 }
 
 /// Why the Framing System type `t` can't be one, where it can't.
 pub(crate) fn check_type(m: &Model, t: &FramingSystemType) -> Result<(), String> {
     match &t.beam_type {
-        Some(beam_type) if t.lays_beams() => check_settings(m, beam_type, t.framing_type.as_deref(), t.spacing, t.direction.as_deref()),
+        Some(beam_type) if t.lays_beams() => {
+            check_settings(m, beam_type, t.framing_type.as_deref(), t.spacing, t.direction.as_deref(), [t.start, t.end])
+        }
         _ => Ok(()),
     }
 }
@@ -564,8 +698,13 @@ pub(crate) fn check(m: &Model, id: Id, sys: &FramingSystem, of: &mut BTreeMap<Gu
             sys.kind.name()
         ));
     }
+    if sys.rule.offset.is_some() {
+        return Err(
+            "its first and last beams lie `start` and `end` mm in from its edges: a system of beams takes no `offset` in its rule".into()
+        );
+    }
     let given = sys.rule.direction.as_deref();
-    check_settings(m, &set.beam_type, sys.rule.framing_type.as_deref(), Some(set.spacing), given)?;
+    check_settings(m, &set.beam_type, sys.rule.framing_type.as_deref(), Some(set.spacing), given, [set.start, set.end])?;
     for beam in laid {
         if let Some(other) = of.insert(m.guid(beam), id)
             && other != id

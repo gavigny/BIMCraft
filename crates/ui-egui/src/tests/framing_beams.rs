@@ -1,6 +1,6 @@
-//! Framing systems that lay beams, in the window: a Framing System Type's own rows (what it is made of, its beam type, spacing,
-//! layout and direction) and its picture, a system's own settings in Properties and in its dialog, its beams' way back to it on
-//! the right-click menu, and a Framing Rule's window, which shows the settings of what the rule frames.
+//! Framing systems that lay beams, in the window: a Framing System Type's own rows (its beam type, start, spacing, end, layout and
+//! direction) and its picture, a system's own settings in Properties and in its dialog, its beams' way back to it on the
+//! right-click menu, and a Framing Rule's window, which shows the settings of what the rule frames.
 
 use super::*;
 use crate::framing_diagram::On;
@@ -46,10 +46,10 @@ fn a_system_types_beam_type_and_spacing_change_every_system_of_it_in_a_step() {
     let steps = h.state().session.history().len();
     press(&mut h, "Edit Type");
     // What a system of beams has, and nothing of a wall's.
-    for label in ["Made Of", "Beam Type", "Spacing", "Layout", "Direction"] {
+    for label in ["Beam Type", "Start Offset", "Spacing", "End Offset", "Layout", "Direction"] {
         assert!(h.query_all_by_label(label).next().is_some(), "no row {label}");
     }
-    for label in ["Framing Rule", "Kings", "Top Plates", "Wall Openings"] {
+    for label in ["Made Of", "Framing Rule", "Kings", "Top Plates", "Wall Openings"] {
         assert!(h.query_all_by_label(label).next().is_none(), "{label} is no setting of beams");
     }
     let d = h.state().type_dialog.as_ref().and_then(|d| d.system.as_ref());
@@ -65,6 +65,54 @@ fn a_system_types_beam_type_and_spacing_change_every_system_of_it_in_a_step() {
     h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
     h.run();
     assert_eq!(laid(&h, id), rows("Joist", &[20, 1020, 2020, 3020, 3980]));
+}
+
+#[test]
+fn a_system_types_first_and_last_beams_lie_where_it_says_and_blank_is_just_inside() {
+    let (mut h, id) = selected(SYSTEM);
+    press(&mut h, "Edit Type");
+    type_in_dialog(&mut h, "Start Offset", "500");
+    type_in_dialog(&mut h, "End Offset", "0");
+    press(&mut h, "OK");
+    assert_eq!(laid(&h, id), rows("Joist", &[500, 1500, 2500, 3500, 4000]), "{}", error(&h));
+    press(&mut h, "Edit Type");
+    type_in_dialog(&mut h, "Start Offset", "");
+    type_in_dialog(&mut h, "End Offset", "");
+    press(&mut h, "OK");
+    assert_eq!(laid(&h, id), rows("Joist", &[20, 1020, 2020, 3020, 3980]), "{}", error(&h));
+}
+
+#[test]
+fn a_beam_of_a_system_is_deleted_by_hand_and_another_spacing_brings_them_all_back() {
+    let (mut h, id) = selected(SYSTEM);
+    let beam = ids(&h, "beam")[2];
+    h.state_mut().selection = vec![beam];
+    h.run();
+    key(&mut h, Key::Delete);
+    assert_eq!(laid(&h, id), rows("Joist", &[20, 1020, 3020, 3980]), "{}", h.state().status.text);
+    h.state_mut().selection = vec![id];
+    h.run();
+    type_role(&mut h, Role::TextInput, "Offset", "-100");
+    assert_eq!(laid(&h, id), rows("Joist", &[20, 1020, 3020, 3980]), "{}", h.state().status.text);
+    type_role(&mut h, Role::TextInput, "Spacing", "1500");
+    assert_eq!(laid(&h, id), rows("Joist", &[20, 1520, 3020, 3980]), "{}", h.state().status.text);
+}
+
+#[test]
+fn a_floor_with_no_framing_of_its_own_takes_a_system_of_beams_under_it() {
+    let mut h = app(r#"type {"category": "beam", "name": "Joist", "width": 40, "depth": 300}
+type {"category": "framingsystem", "name": "Joists", "beam_type": "Joist", "spacing": 1000}
+floor {"level": "Level 2", "boundary": [[0, 0], [6000, 0], [6000, 4000], [0, 4000]]}"#);
+    h.state_mut().selection = ids(&h, "floor");
+    h.run();
+    press(&mut h, "Structure");
+    press(&mut h, "Framing System");
+    assert!(h.query_all_by_label("Header Height").next().is_none() && h.query_all_by_label("Framing Rule").next().is_none());
+    press(&mut h, "OK");
+    let system = ids(&h, "framingsystem");
+    assert_eq!(system.len(), 1, "{}", h.state().status.text);
+    assert_eq!(laid(&h, system[0]), rows("Joist", &[20, 1020, 2020, 3020, 3980]), "{}", h.state().status.text);
+    assert_eq!(field(&h, system[0], "host"), field(&h, ids(&h, "floor")[0], "guid"));
 }
 
 /// `choose`, for a label Properties and the dialog over it both have: the dialog's, the last.
@@ -136,14 +184,30 @@ fn a_system_type_says_what_its_rows_cannot_take_and_changes_nothing() {
 }
 
 #[test]
-fn a_system_type_goes_from_beams_to_a_framing_rule_in_its_window() {
-    let (mut h, id) = selected(&format!("{SYSTEM}\ntype {{\"category\": \"framing\", \"name\": \"Studs\", \"spacing\": 1000}}"));
-    press(&mut h, "Edit Type");
-    choose_in_dialog(&mut h, "Made Of", "Studs, Joists or Rafters");
-    choose_in_dialog(&mut h, "Framing Rule", "Studs");
-    press(&mut h, "OK");
-    assert!(laid(&h, id).is_empty(), "{}", error(&h));
+fn a_system_type_goes_from_a_framing_rule_to_beams_in_its_window() {
+    let (mut h, id) = selected(
+        r#"type {"category": "beam", "name": "Joist", "width": 40, "depth": 300}
+type {"category": "framing", "name": "Studs", "spacing": 1000}
+type {"category": "framingsystem", "name": "Ruled", "framing_type": "Studs"}
+framing_system {"kind": "manual", "type": "Ruled", "outline": [[0, 0], [6000, 0], [6000, 4000], [0, 4000]], "generate": true}"#,
+    );
     assert_eq!(ids(&h, "structuralframing").len(), 5, "{}", h.state().status.text);
+    press(&mut h, "Edit Type");
+    choose_in_dialog(&mut h, "Made Of", "Beams");
+    choose_in_dialog(&mut h, "Beam Type", "Joist");
+    press(&mut h, "OK");
+    assert_eq!(laid(&h, id), rows("Joist", &[20, 1220, 2420, 3620, 3980]), "{}", error(&h));
+    assert!(ids(&h, "structuralframing").is_empty());
+}
+
+#[test]
+fn a_contour_drawn_lays_beams_though_the_projects_system_type_follows_a_framing_rule() {
+    let mut h = app(r#"type {"category": "framing", "name": "Studs", "spacing": 1000}
+type {"category": "framingsystem", "name": "Ruled", "framing_type": "Studs"}"#);
+    let made = h.state_mut().ensure_system_type().unwrap_or_default();
+    let m = &h.state().session.model;
+    assert!(made != "Ruled" && m.types.framing_system.get(&made).is_some_and(|t| t.lays_beams()), "{made}: {}", h.state().status.text);
+    assert_eq!(h.state_mut().ensure_system_type(), Some(made), "the one it made is taken again");
 }
 
 #[test]
@@ -153,7 +217,9 @@ fn a_systems_own_settings_are_its_properties_and_blank_is_by_type() {
     assert_eq!(laid(&h, id), rows("Joist", &[20, 2020, 3980]), "{}", h.state().status.text);
     choose(&mut h, "Beam Type", "Wide");
     assert_eq!(laid(&h, id), rows("Wide", &[40, 2040, 3960]), "{}", h.state().status.text);
-    type_role(&mut h, Role::TextInput, "Set Back From Edges", "460");
+    type_role(&mut h, Role::TextInput, "Start Offset", "500");
+    assert_eq!(laid(&h, id), rows("Wide", &[500, 2500, 3960]), "{}", h.state().status.text);
+    type_role(&mut h, Role::TextInput, "End Offset", "500");
     assert_eq!(laid(&h, id), rows("Wide", &[500, 2500, 3500]), "{}", h.state().status.text);
     type_role(&mut h, Role::TextInput, "Offset", "-100");
     let beam = ids(&h, "beam")[0];
@@ -161,7 +227,8 @@ fn a_systems_own_settings_are_its_properties_and_blank_is_by_type() {
     // Its type's again.
     choose(&mut h, "Beam Type", "By Type");
     type_role(&mut h, Role::TextInput, "Spacing", "");
-    type_role(&mut h, Role::TextInput, "Set Back From Edges", "");
+    type_role(&mut h, Role::TextInput, "Start Offset", "");
+    type_role(&mut h, Role::TextInput, "End Offset", "");
     assert_eq!(laid(&h, id), rows("Joist", &[20, 1020, 2020, 3020, 3980]), "{}", h.state().status.text);
 }
 
@@ -231,21 +298,6 @@ fn a_framing_rules_window_shows_the_settings_of_what_it_frames() {
     press_near(&mut h, "Roofs", "Settings for:");
     assert_eq!(on(&h), Some(On::Roofs));
     assert!(has(&h, "Lap at Supports") && has(&h, "Ridge Board") && !has(&h, "Kings") && !has(&h, "Joists Under Partitions"));
-    // A framing system's contour takes joists at a spacing, and nothing round its openings.
-    press_near(&mut h, "Drawn Contours", "Settings for:");
-    assert_eq!(on(&h), Some(On::Contours));
-    for (label, there) in [
-        ("Spacing", true),
-        ("Depth", true),
-        ("Lap at Supports", false),
-        ("Trimmer and Header Plies", false),
-        ("Rim Joists and Eave Boards", false),
-        ("Species", false),
-        ("Stock Lengths", false),
-    ] {
-        assert_eq!(has(&h, label), there, "{label}");
-    }
-    press_near(&mut h, "Roofs", "Settings for:");
     // What a tab doesn't show is saved as it was.
     let was = h.state().session.model.types.framing[rule].clone();
     type_into(&mut h, "Lap at Supports", "230");
@@ -255,7 +307,7 @@ fn a_framing_rules_window_shows_the_settings_of_what_it_frames() {
 }
 
 #[test]
-fn the_rule_of_a_system_drawn_as_a_contour_opens_on_contours() {
+fn the_rule_of_a_system_drawn_as_a_contour_shows_what_the_contour_takes_alone() {
     let (mut h, _) = selected(
         r#"type {"category": "framing", "name": "Rule", "spacing": 600}
 type {"category": "framingsystem", "name": "Ruled", "framing_type": "Rule"}
@@ -265,6 +317,19 @@ framing_system {"kind": "manual", "type": "Ruled", "outline": [[0, 0], [6000, 0]
     press(&mut h, "Edit");
     let on = h.state().type_dialog.as_ref().and_then(|d| d.framing.as_ref()).map(|f| f.on);
     assert_eq!(on, Some(On::Contours));
+    // Joists at a spacing, and nothing round its openings; no tabs of what else a rule frames.
+    for (label, there) in [
+        ("Spacing", true),
+        ("Depth", true),
+        ("Settings for:", false),
+        ("Lap at Supports", false),
+        ("Trimmer and Header Plies", false),
+        ("Rim Joists and Eave Boards", false),
+        ("Species", false),
+        ("Stock Lengths", false),
+    ] {
+        assert_eq!(h.query_all_by_label(label).next().is_some(), there, "{label}");
+    }
 }
 
 /// What systems of beams look like in the window, for a person to look at: `BIMCRAFT_SHOTS=<folder>`.

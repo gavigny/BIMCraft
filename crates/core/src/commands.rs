@@ -4075,11 +4075,11 @@ pub static ALL: &[Command] = &[
          material?, profile?, shape?, web?, flange?, radius?, clear_section?, routing?, system?, insulation?, drip? | height?, spacing?, rails?, posts?, panel?, transition?, extra?, extension?, plan?, line_visible?, line_hidden? | floor?, floor_offset?, ceiling?, ceiling_offset?, colour?\
          | spacing?, layout?, thickness?, depth?, material?, bottom_plates?, top_plates?, kings?, jacks?, window_rough?, door_rough?, headers?, \
          sill_plates?, corner?, tee?, blocking?, stock?, rim?, lap?, bridging?, trimmers?, under_partitions?, ridge? | beam_type?, \
-         framing_type?, spacing?, layout?, direction?} creates the type, or changes it everywhere it's used. \
+         framing_type?, start?, spacing?, end?, layout?, direction?} creates the type, or changes it everywhere it's used. \
          A Framing System type (`framingsystem`) has a `beam_type` (one of the project's beam types, or of the steel catalogue), which \
-         its systems lay `spacing` mm apart (406.4), measured from their `layout` (start | end | centre), along `direction` (x | y | \
-         degrees from east), its systems laid again as it changes; or a `framing_type`, a Framing Rule its systems follow. Giving one \
-         takes the other away. \
+         its systems lay `start` mm in from one edge, `end` mm in from the other (axes; null, just inside) and every `spacing` mm \
+         between them (1200), measured from their `layout` (start | end | centre), along `direction` (x | y | degrees from east), its \
+         systems laid again as it changes; or a `framing_type`, a Framing Rule its systems follow. Giving one takes the other away. \
          A sheet type's `title_block` (\"Family: Type\", a family's name, or \"none\") is the title block every sheet of it \
          has, and so its paper: changing it swaps the title block on each. \
          A fascia type (Revit's) has `profile` (a profile family) and `profile_type` (its type), and `material?`; a gutter \
@@ -6463,12 +6463,13 @@ pub static ALL: &[Command] = &[
          contour follows its host, path or members. `holes` are holes in an `outline` (simple rings inside it), with no members laid \
          in them. `level` is the level its members lie at, the tops of them `offset` mm over it (a beam system's lowest level unless \
          given; on a floor, under it). A system of beams is `manual`, or `joists` on a floor (`kind` may be left out): its beams are \
-         elements like any other beam \
-         (`beam`), its `members`, laid at once and again whenever its settings, its type, its contour or its level change, a beam keeping \
-         its id while there is a place for it. In its `rule`, `beam_type` (one of the project's, or of the steel catalogue), `spacing`, \
-         `layout` (start | end | centre: where the spacing is measured from), `direction` (x | y | degrees from east) are its own over \
-         its type's, and `offset` sets its first and last beams back from its edges; `generate: true` lays them all afresh, those \
-         changed or deleted by hand too. For the others `rule` is what the framing is made to (`framing_type`, `spacing`, `thickness`, \
+         elements like any other beam (`beam`), its `members`, laid at once. Make an opening in them by deleting, moving or shortening \
+         beams: a host's openings cut none. They stay so while the system moves or takes another level or beam type; another spacing, \
+         start, end, layout, direction or contour, or `generate: true`, lays them all again, a beam keeping its id while there is a \
+         place for it. In its `rule`, `beam_type` (one of the project's, or of the steel catalogue), `start` and `end` (how far in from \
+         its edges the axes of the first and the last lie), `spacing`, `layout` (start | end | centre: where the spacing is measured \
+         from) and `direction` (x | y | degrees from east) are its own over its type's. For the others `rule` is what the framing is \
+         made to (`framing_type`, `spacing`, `thickness`, \
          `depth`, `header_height`, `openings`, `direction`, `offset`, `length`, `material`, `density`). `generate: true` works the rule \
          out into members: a framed host's computed studs, joists or rafters where it has one, else a grid across its contour at \
          `spacing` along `direction` (`x` unless given), which makes `manual` systems real too; its old `auto/` members that the rule no \
@@ -9676,7 +9677,7 @@ pub(crate) fn element_facts_of(m: &Model, id: Id, rooms: &crate::rooms::Rooms, p
                 extra.insert(
                     "beams".into(),
                     json!({
-                        "beam_type": set.beam_type, "spacing": set.spacing, "layout": set.layout,
+                        "beam_type": set.beam_type, "start": set.start, "spacing": set.spacing, "end": set.end, "layout": set.layout,
                         "direction": crate::framing::beams::direction_name(set.direction),
                     }),
                 );
@@ -27591,7 +27592,7 @@ fn framing_system(s: &mut Session, p: &Value) -> R {
             },
         ),
     };
-    // What it had laid, which says what of its beams was changed by hand since.
+    // What it had laid, which it goes on from.
     let laid = crate::framing::beams::laid(m, &sys).and_then(Result::ok);
     if let Some(type_name) = string(c, p, "type")? {
         let Some(t) = m.types.framing_system.get(&type_name) else {
@@ -27603,7 +27604,7 @@ fn framing_system(s: &mut Session, p: &Value) -> R {
         }
         sys.type_name = type_name;
         // Its kind is the instance's own: a type carries no settings beside its beam type's or its Framing Rule.
-        sys.rule = FramingRule { offset: sys.rule.offset, ..t.rule(m) };
+        sys.rule = t.rule(m);
     }
     if let Some(name) = given_name {
         if name.chars().count() > MAX_TEXT {
@@ -27742,11 +27743,11 @@ fn framing_system(s: &mut Session, p: &Value) -> R {
     // Its rule and contour made into real members: the ones it had that the rule no longer makes go. A contour change made
     // by its grips or its sketch moves them too, without a `generate`: they follow the outline that was just drawn.
     let contour = p.get("envelope").is_some_and(|v| !v.is_null()) || p.get("outline").is_some() || p.get("holes").is_some();
-    // A system of beams always has the beams it says: laid afresh with `generate`, else those changed by hand left as they are.
-    // One that took a Framing Rule instead has members made to it, in the place of the beams it had.
-    let had = laid.is_some();
-    let generated = if lays || had {
-        let beams = crate::framing::beams::lay(s, id, laid.as_ref().filter(|_| !generate)).map_err(|e| bad(c, e))?;
+    // A system of beams always has the beams it says: laid afresh with `generate`, or where it lays others than it did, else those
+    // changed by hand left as they are. One that took a Framing Rule instead has members made to it, in the place of its beams.
+    let generated = if lays || laid.is_some() {
+        let beams = if generate { crate::framing::beams::lay(s, id) } else { crate::framing::beams::follow(s, id, laid.as_ref(), None) };
+        let beams = beams.map_err(|e| bad(c, e))?;
         if lays { Some(beams) } else { regenerate_auto(s, id, true) }
     } else {
         regenerate_auto(s, id, generate || contour)
@@ -27831,10 +27832,10 @@ fn auto_members(m: &Model, sys: &FramingSystem, system: Guid) -> (Vec<FramingMem
     let z = auto_z_top(m, sys, depth) - depth / 2.0;
     let direction = crate::framing::beams::bearing(sys.rule.direction.as_deref()).unwrap_or(0.0);
     // The rule's Offset sets the first and last members back from the contour's edges, over the half a section they keep.
-    let set_back = sys.rule.offset.unwrap_or(0.0).max(0.0);
+    let inset = Some(width / 2.0 + sys.rule.offset.unwrap_or(0.0).max(0.0));
     // Its Framing Rule says where the spacing is measured from, as it does in a wall, a floor or a roof.
     let layout = sys.rule.framing_type.as_deref().and_then(|n| m.types.framing.get(n)).map(|t| t.layout).unwrap_or_default();
-    let grid = crate::framing::beams::Grid { width, spacing, layout, direction, set_back };
+    let grid = crate::framing::beams::Grid { width, spacing, layout, direction, start: inset, end: inset };
     let lines = match crate::framing::beams::lines(&poly, &holes, &grid) {
         Ok(lines) => lines,
         Err(e) => {
@@ -35793,11 +35794,19 @@ fn edit_type(s: &mut Session, p: &Value) -> R {
                         spacing: t.spacing,
                         direction: t.direction,
                         layout: t.layout,
+                        start: t.start,
+                        end: t.end,
                         ..Default::default()
                     };
                 }
-                (None, Some(rule)) => (t.framing_type, t.beam_type) = (Some(rule), None),
+                (None, Some(rule)) => (t.framing_type, t.beam_type, t.start, t.end) = (Some(rule), None, None, None),
                 (None, None) => {}
+            }
+            // Null puts them just inside the edges again.
+            for (key, slot) in [("start", &mut t.start), ("end", &mut t.end)] {
+                if p.get(key).is_some() {
+                    *slot = num(c, p, key)?;
+                }
             }
             for (key, slot) in [("material", &mut t.material), ("direction", &mut t.direction)] {
                 if let Some(v) = string(c, p, key)? {
@@ -35830,7 +35839,7 @@ fn edit_type(s: &mut Session, p: &Value) -> R {
                     .collect();
                 for id in of {
                     if let Some(Element::FramingSystem(sys)) = m.elements.get_mut(id) {
-                        sys.rule = FramingRule { offset: sys.rule.offset, ..rule.clone() };
+                        sys.rule = rule.clone();
                     }
                     if laid {
                         ruled.push(id);
@@ -37676,7 +37685,7 @@ pub(crate) fn modify(s: &mut Session, p: &Value) -> R {
             if !t.complete() {
                 return Err(bad(c, incomplete(&new.type_name)));
             }
-            new.rule = FramingRule { offset: new.rule.offset, ..t.rule(m) };
+            new.rule = t.rule(m);
             let system = m.guid(id);
             for (mid, me) in &m.elements {
                 let Element::FramingMember(mb) = me else { continue };

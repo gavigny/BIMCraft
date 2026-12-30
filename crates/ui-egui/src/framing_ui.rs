@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use bimcraft_core::framing::{Layout as Measured, Role, beams};
 use bimcraft_core::geom::P2;
-use bimcraft_core::model::{Element, FramingMember, FramingSystem, Id, Model};
+use bimcraft_core::model::{Element, FramingMember, FramingSystem, FramingSystemType, Id, Model};
 use bimcraft_i18n::msg;
 use egui::{ComboBox, Context, Grid, Layout, RichText, TextEdit, Ui};
 use serde_json::{Value, json};
@@ -73,10 +73,12 @@ impl ReportDraft {
 pub(crate) struct SystemDraft {
     id: Option<Id>,
     name: String,
-    /// Whether it lays beams: of its type's beam type, spacing, layout and direction, but for what is given here.
+    /// Whether it lays beams: as its type says, but for what is given here.
     beams: bool,
     beam_type: String,
     layout: String,
+    start: String,
+    end: String,
     kind: String,
     host: Option<Id>,
     /// A manual system's plan point, as typed `x, y`.
@@ -170,50 +172,20 @@ impl BimApp {
             Status { text: t("Draw the Framing System's contour, then Finish Edit Mode.").into(), error: false, folders: Vec::new() };
     }
 
-    /// The Framing System Type a new system takes: the project's default, else any that says what its systems are made of, else
-    /// one made that lays beams of the project's default beam type.
+    /// The Framing System Type a new system takes, one that lays beams: the project's default, else any other, else one made of
+    /// the project's default beam type.
     pub(crate) fn ensure_system_type(&mut self) -> Option<String> {
-        let beam = {
-            let m = &self.session.model;
-            let usable = |name: &str| {
-                m.types
-                    .framing_system
-                    .get(name)
-                    .is_some_and(|t| t.lays_beams() || t.framing_type.as_deref().is_some_and(|r| m.types.framing.contains_key(r)))
-            };
-            if let Some(name) = m.default_type("framingsystem").map(String::from).filter(|n| usable(n)) {
-                return Some(name);
-            }
-            if let Some((name, _)) = m.types.framing_system.iter().find(|(name, _)| usable(name)) {
-                return Some(name.clone());
-            }
-            m.default_type("beam").or_else(|| m.type_names("beam").first().copied()).map(String::from)
-        };
-        if let Some(beam) = beam {
-            return self.new_system_type(json!({"beam_type": beam}));
+        let m = &self.session.model;
+        let lays = |name: &&str| m.types.framing_system.get(*name).is_some_and(FramingSystemType::lays_beams);
+        let default = m.default_type("framingsystem").filter(lays);
+        if let Some(name) = default.or_else(|| m.types.framing_system.keys().map(String::as_str).find(lays)) {
+            return Some(name.to_string());
         }
-        // A project with no beam type at all: studs, joists or rafters, on the project's default Framing Rule, or on `2x4 @ 406`,
-        // made if it has none.
-        let rule = {
-            let m = &self.session.model;
-            m.default_type("framing")
-                .map(String::from)
-                .or_else(|| {
-                    m.types
-                        .framing
-                        .contains_key(bimcraft_core::framing::DEFAULT_TYPE)
-                        .then(|| bimcraft_core::framing::DEFAULT_TYPE.to_string())
-                })
-                .or_else(|| m.types.framing.keys().next().cloned())
+        let Some(beam) = m.default_type("beam").or_else(|| m.type_names("beam").first().copied()).map(String::from) else {
+            self.status = Status { text: t(msg!("The project has no beam type to lay")).into(), error: true, folders: Vec::new() };
+            return None;
         };
-        let rule = match rule {
-            Some(rule) => rule,
-            None => {
-                self.run("type", json!({"category": "framing", "name": bimcraft_core::framing::DEFAULT_TYPE}))?;
-                bimcraft_core::framing::DEFAULT_TYPE.to_string()
-            }
-        };
-        self.system_type_of_rule(&rule)
+        self.new_system_type(json!({"beam_type": beam}))
     }
 
     /// A Framing System Type that follows Framing Rule `rule`: one there is, else one made.
@@ -292,6 +264,8 @@ impl BimApp {
             beams: false,
             beam_type: String::new(),
             layout: String::new(),
+            start: String::new(),
+            end: String::new(),
             kind: "manual".into(),
             host: None,
             at: "0, 0".into(),
@@ -319,6 +293,7 @@ impl BimApp {
             let rule = &sys.rule;
             let len = |v: Option<f64>| v.map_or_else(String::new, |x| m.field(x));
             draft.framing_type = rule.framing_type.clone().unwrap_or_default();
+            (draft.start, draft.end) = (len(rule.start), len(rule.end));
             draft.spacing = len(rule.spacing);
             draft.thickness = len(rule.thickness);
             draft.depth = len(rule.depth);
@@ -340,6 +315,8 @@ impl BimApp {
             if draft.kind == "manual" {
                 draft.host = None;
             }
+            // Beams under a floor, unless it has framing of its own to take members from.
+            draft.beams = matches!(e, Element::Floor(_)) && !matches!(bimcraft_core::framing::of(m, id), Ok(Some(_)));
         }
         self.framing_dialog = Some(FramingDialog::System(Box::new(draft)));
     }
@@ -830,7 +807,9 @@ fn beam_system_fields(ui: &mut Ui, model: &Model, d: &mut SystemDraft) {
             });
             c.response.labelled_by(l);
         });
+        row(ui, "Start Offset", &mut |ui, l| typed(&mut d.start, by_type, ui, l));
         row(ui, "Spacing", &mut |ui, l| typed(&mut d.spacing, by_type, ui, l));
+        row(ui, "End Offset", &mut |ui, l| typed(&mut d.end, by_type, ui, l));
         row(ui, "Layout", &mut |ui, l| {
             let now = LAYOUTS.iter().find(|(_, name, _)| *name == d.layout).map_or(by_type, |(_, _, shown)| t(shown));
             let c = ComboBox::from_id_salt("framing-system-layout").selected_text(now).width(200.0).show_ui(ui, |ui| {
@@ -842,7 +821,6 @@ fn beam_system_fields(ui: &mut Ui, model: &Model, d: &mut SystemDraft) {
             c.response.labelled_by(l);
         });
         row(ui, "Direction", &mut |ui, l| typed(&mut d.direction, by_type, ui, l));
-        row(ui, "Set Back From Edges", &mut |ui, l| typed(&mut d.offset, t("None"), ui, l));
     });
     ui.add_space(4.0);
     ui.label(RichText::new(t(msg!("Blank, a setting is its type's: Edit Type changes it for every system of the type."))).weak());
@@ -1186,15 +1164,23 @@ fn beam_system_params(model: &Model, d: &SystemDraft) -> Result<Value, String> {
     };
     let own = |text: &str| (!text.trim().is_empty()).then(|| text.trim().to_string());
     let rule = json!({
-        "beam_type": own(&d.beam_type), "spacing": parse_len(model, &d.spacing)?, "layout": own(&d.layout), "direction": direction,
-        "offset": parse_len(model, &d.offset)?,
+        "beam_type": own(&d.beam_type), "start": parse_len(model, &d.start)?, "spacing": parse_len(model, &d.spacing)?,
+        "end": parse_len(model, &d.end)?, "layout": own(&d.layout), "direction": direction,
     });
     Ok(json!({"id": d.id, "name": d.name, "rule": rule}))
 }
 
 fn system_run(app: &mut BimApp, model: &Model, d: &mut SystemDraft) -> Result<(), String> {
     if d.beams {
-        let made = app.run("framing_system", beam_system_params(model, d)?).ok_or_else(|| app.status.text.clone())?;
+        let mut p = beam_system_params(model, d)?;
+        if d.id.is_none() {
+            let ty = app.ensure_system_type().ok_or_else(|| app.status.text.clone())?;
+            (p["type"], p["host"]) = (json!(ty), json!(d.host));
+            if d.name.trim().is_empty() {
+                p["name"] = json!(free_system_name(model));
+            }
+        }
+        let made = app.run("framing_system", p).ok_or_else(|| app.status.text.clone())?;
         app.status = generated_status(&made);
         return Ok(());
     }

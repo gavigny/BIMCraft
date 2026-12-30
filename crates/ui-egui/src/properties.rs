@@ -241,7 +241,7 @@ fn relevant(e: &Value, key: &str) -> bool {
         // A floor's joists run some way only once it's framed.
         (_, "framing_angle") => !e["framing"].is_null(),
         // What a framing system lays, of one that lays beams; and the system of a beam that one laid.
-        (_, k) if k.starts_with("beams.") || (k == "rule.offset" && e["category"] == "framingsystem") => !e["beams"].is_null(),
+        (_, k) if k.starts_with("beams.") => !e["beams"].is_null(),
         (_, "framing_system") => !e["framing_system"].is_null(),
         (_, "level" | "host") if e["category"] == "framingsystem" => !e[key].is_null(),
         // A toposolid's Cut, Fill and Net Cut/Fill are a graded region's, against the ground it was graded from.
@@ -808,7 +808,9 @@ fn rows(category: &str) -> &'static [Row] {
             ("Constraints", "offset", "Offset", Length),
             ("Constraints", "host", "Host", Link),
             (msg!("Pattern"), "beams.beam_type", msg!("Beam Type"), BeamType),
-            ("Pattern", "beams.spacing", "Spacing", Limit(msg!("By Type"))),
+            ("Pattern", "beams.start", "Start Offset", Limit(msg!("By Type"))),
+            ("Pattern", "beams.spacing", "Spacing", Limit("By Type")),
+            ("Pattern", "beams.end", "End Offset", Limit("By Type")),
             (
                 "Pattern",
                 "beams.layout",
@@ -816,7 +818,6 @@ fn rows(category: &str) -> &'static [Row] {
                 Choice(&[("start", msg!("Start")), ("end", msg!("End")), ("centre", msg!("Centre")), ("", msg!("By Type"))]),
             ),
             ("Pattern", "beams.direction", "Direction", Bearing),
-            ("Pattern", "rule.offset", msg!("Set Back From Edges"), Limit(msg!("None"))),
             ("Dimensions", "count", msg!("Members"), Shown),
             ("Identity Data", "name", "Name", Text),
         ],
@@ -2632,12 +2633,15 @@ impl FramingRows {
         }
     }
 
-    /// Walls, Floors, Roofs and Drawn Contours, over the list: what the settings and the picture under them are for.
+    /// Walls, Floors and Roofs, over the list: what the settings and the picture under them are for.
     fn tabs(&mut self, ui: &mut Ui) {
+        if self.on == On::Contours {
+            return;
+        }
         ui.horizontal(|ui| {
             ui.label(RichText::new(t(msg!("Settings for:"))).color(pal().muted));
-            for on in On::ALL {
-                if ui.selectable_label(self.on == on, t(on.name())).clicked() && self.on != on {
+            for (on, name) in On::TABS {
+                if ui.selectable_label(self.on == on, t(name)).clicked() && self.on != on {
                     (self.on, self.part) = (on, None);
                 }
             }

@@ -763,9 +763,9 @@ pub const MAX_SLOPE: f64 = 75.0;
 /// 76: a text note can point to several places, with an elbow of its own for each. A reader of 75 would silently lose
 /// these references. Its single `leader` still works as written, so older files need no conversion.
 ///
-/// 77: a framing system may lay beams of a beam type (`beam_type` and `layout` on its type and its rule), its `members` then
-/// beams, and has a `level` and an `offset`; a direction may be degrees. A build that reads up to 76 would refuse a system
-/// whose member is a beam. A file of 76 holds none and needs no step.
+/// 77: a framing system may lay beams of a beam type (`beam_type`, `layout`, `start` and `end` on its type and its rule), its
+/// `members` then beams, and has a `level` and an `offset`; a direction may be degrees. A build that reads up to 76 would refuse
+/// a system whose member is a beam. A file of 76 holds none and needs no step.
 pub const FORMAT: u32 = 77;
 /// The most a newel at a landing runs down below it, mm.
 pub const MAX_LANDING_DROP: f64 = 3000.0;
@@ -6449,8 +6449,8 @@ macro_rules! visit_refs {
 
 /// A framing system's type: its kind, the rule it starts from, and the section of each role's members, so switching an
 /// existing system to another type changes what it is configured to build without moving its contour. It lays beams of one of
-/// the project's beam types (`beam_type`, at its `spacing`, `layout` and `direction`: [`crate::framing::beams`]), or it
-/// follows a Framing Rule (`framing_type`: studs, plates, headers); never both.
+/// the project's beam types (`beam_type`, at its `start`, its `end` and every `spacing` between them, by its `layout` and
+/// `direction`: [`crate::framing::beams`]), or it follows a Framing Rule (`framing_type`: studs, plates, headers); never both.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct FramingSystemType {
@@ -6477,6 +6477,11 @@ pub struct FramingSystemType {
     /// Where the spacing of its beams is measured from; none, their first edge.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub layout: Option<crate::framing::Layout>,
+    /// How far in from the edges of a system's contour the axes of its first and its last beam lie; none, just inside.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub start: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub end: Option<f64>,
     /// The section of each role's members (`stud`, `joist`, `rafter`…), by the role's name.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub sections: BTreeMap<String, MemberSection>,
@@ -6496,6 +6501,8 @@ impl Default for FramingSystemType {
             density: None,
             direction: None,
             layout: None,
+            start: None,
+            end: None,
             sections: BTreeMap::new(),
         }
     }
@@ -6516,6 +6523,8 @@ impl FramingSystemType {
             density: _,
             direction: _,
             layout: _,
+            start: _,
+            end: _,
             sections,
         } = self;
         crate::names::type_of("beam", beam_type, crate::names::Slot::by_name("beam"), f);
@@ -6546,6 +6555,8 @@ impl FramingSystemType {
             density: self.density,
             beam_type: None,
             layout: None,
+            start: None,
+            end: None,
         }
     }
 
@@ -6782,13 +6793,18 @@ pub struct FramingRule {
     pub material: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub density: Option<f64>,
-    /// The beam type a system lays, where it isn't its type's; with it `spacing`, `layout` and `direction` are the system's own
-    /// too, each where given ([`crate::framing::beams::settings`]).
+    /// The beam type a system lays, where it isn't its type's; with it `spacing`, `layout`, `direction`, `start` and `end` are the
+    /// system's own too, each where given ([`crate::framing::beams::settings`]).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub beam_type: Option<String>,
     /// Where the spacing of its beams is measured from, where it isn't as its type says.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub layout: Option<crate::framing::Layout>,
+    /// How far in from its contour's edges the axes of its first and its last beam lie, where it isn't as its type says.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub start: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub end: Option<f64>,
 }
 
 impl FramingRule {
@@ -6808,6 +6824,8 @@ impl FramingRule {
             density: _,
             beam_type,
             layout: _,
+            start: _,
+            end: _,
         } = self;
         crate::names::type_of("beam", beam_type, crate::names::Slot::by_name("beam"), f);
         crate::names::type_of("framing", framing_type, crate::names::Slot::by_name("framing"), f);

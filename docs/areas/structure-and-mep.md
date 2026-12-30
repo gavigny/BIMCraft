@@ -455,14 +455,14 @@ the framing type. OK frames every wall of the type in one step. Beside
 Framing a button opens the framing type's own Type Properties (the wall type as picked applied first; OK frames the wall type
 with the framing type shown, a copy made there included), where every field is typed or picked (spacing, thickness, plates, blocking heights and
 stock lengths as lengths parted by commas, layout, corner and tee, rough allowances, kings, jacks, sill plates and material) and
-Duplicate and Rename work as for any type. One framing type frames walls, floors, roofs and the contours of framing systems, so over
-the list its window has a tab for each (`framing_diagram::On`), and shows the settings, the roles of its sections and the picture of
-that one alone: Walls has Wall Openings and Wall Joins, Floors and Roofs each what builds them and what both share (Lap at Supports,
-Bridging Spacing, Trimmer and Header Plies). Drawn Contours, a framing system with no framed floor under it, has only what a grid of
-joists takes (Spacing, Thickness, Depth, Layout, Material and a joist's section), its picture showing them cut at an opening with
-nothing round it, as they are laid. The window opens on what it was opened from (a wall's, a floor's or a roof's type or Properties,
-or a Framing System type), else on what uses it, else on Walls (`On::of`); OK gives it to the type it was opened from, and what a tab
-leaves out is saved as it was. The headers are a table under Wall Openings (Up To, blank for any width; Header Depth;
+Duplicate and Rename work as for any type. One framing type frames walls, floors and roofs, so over the list its window has a tab
+for each (`framing_diagram::On`), and shows the settings, the roles of its sections and the picture of that one alone: Walls has
+Wall Openings and Wall Joins, Floors and Roofs each what builds them and what both share (Lap at Supports, Bridging Spacing, Trimmer
+and Header Plies). The window opens on what it was opened from (a wall's, a floor's or a roof's type or Properties, or a Framing
+System type), else on what uses it, else on Walls (`On::of`); OK gives it to the type it was opened from, and what a tab leaves out
+is saved as it was. Opened from a framing system whose contour follows the rule, with no framed floor under it, it has no tabs and
+only what a grid of joists takes (Spacing, Thickness, Depth, Layout, Material and a joist's section), its picture showing them cut at
+an opening with nothing round it, as they are laid. The headers are a table under Wall Openings (Up To, blank for any width; Header Depth;
 Plies; Flat), with Add Header and Delete. Beside the list stands the type's picture (`framing_diagram.rs`): a framed wall in
 elevation with a window and a door, a floor in plan with an opening and a partition along its joists (`layout_floor`), or a gable
 roof in plan with an opening in it (`layout_roof`), each kind of member drawn where it stands and as the settings typed so far lay
@@ -535,38 +535,46 @@ round it. Generated members are keyed `auto/…`: a later generate updates them,
 missing ones and removes the stale ones, while hand-placed `manual/…` members stay. `Model::check` holds a system's member list
 and its members' system to each other, and `delete` on a system or its host takes the members with it.
 
-**Systems of beams** (`framing/beams.rs`). The type names the beam type and says the `spacing`, the `layout` (start, end or centre:
+**Systems of beams** (`framing/beams.rs`), of steel, concrete or timber alike: a beam at the start, one at the end and one every
+spacing between them. The type names the beam type and says the `start` and the `end` (how far in from the contour's edges the axes
+of the first and the last beam lie; none, half their width, just inside), the `spacing` (1200), the `layout` (start, end or centre:
 where the spacing is measured from) and the `direction` (`x`, `y` or degrees from east); a system's `rule` holds only what it says
-otherwise, and its `offset`, how far the first and the last beam stand in from the edges. Its beams are plain `Element::Beam`s of that
+otherwise. Its beams are plain `Element::Beam`s of that
 type, tops at the system's height, so tags, schedules, quantities, views and IFC take them as any other beam; the system's `members`
 is all that ties them. The system stands on its `level`, `offset` mm over it, or under the floor that hosts it (`stands_on`), and a new
 one with neither takes the level its beams were laid at. A system is `manual`, or `joists` on a floor; a `wall` or `rafters` system
-follows a rule. The first and the last beam lie half their width inside the contour, the others one every spacing between them,
-each cut at the contour and at its holes (`beams::lines`, which the members of a rule are gridded by too). What a system lays is
-worked out from the model (`beams::laid`), and after every command the engine lays again those whose answer changed (`beams::keep`), in
-that command's undo step: the type, the beam type, the contour, the host or the level, whatever changed it. A beam still in its place
-is left there and the others are moved to the places left, in order, so ids, tags and dimensions last while there is a place for them; a
-beam changed or deleted by hand stays so until the layout changes, and `generate: true` lays them all afresh. Moving, copying,
-mirroring, turning and pasting a system take its beams along; a copy lays its own, and one copied off its floor stands by itself.
+follows a rule. Each beam is cut at the contour and at the holes drawn in it (`beams::lines`, which the members of a rule are gridded
+by too). Nothing opens them by itself: the openings of the floor that hosts a system cut none, and nothing is laid round a hole. An
+opening is made by hand, by deleting, moving or shortening beams, each an element that is selected and changed by itself.
+
+What a system lays is worked out from the model (`beams::laid`), and after every command the engine brings those whose answer changed
+to it (`beams::keep`), in that command's undo step, whatever changed it. Another spacing, start, end, layout, direction or contour lays
+all the beams again (`beams::lay`), whatever was changed by hand: a beam still in its place is left there and the others are moved to
+the places left, in order, so ids, tags and dimensions last while there is a place for them. Any other change goes to the beams there
+are (`beams::follow`): another level or offset, another beam type (which those given one of their own by hand keep), the contour moved,
+turned or mirrored whole; the beams deleted by hand stay out, and those moved or shortened stay so. `generate: true` lays them all
+afresh. Copying and pasting a system take its beams as they are; one copied off its floor stands by itself.
 `Model::check` holds a beam to one system. A file whose systems lay beams is FORMAT 77.
 
 A system's contour is a simple polygon edited by the plan's contour tool (a click adds a point, Backspace takes the last one away,
 Enter or Finish closes it, Esc cancels) or by its eight plan grips. Both write it to the system (`outline`, or `envelope` for a grip)
 and lay its beams, or its `auto/` members, again inside the new contour; the Project Browser lists systems, with what they hold, under
 `All > Framing Systems`, where an
-empty one can be selected. A Framing System Type's Type Properties (`framing_system_type.rs`) say what its systems are Made Of: Beams,
-with Beam Type (its own window opened over this one by Edit Beam Type), Spacing, Layout and Direction, or Studs, Joists or Rafters,
-with a Framing Rule and its Edit, New and Delete; the window opened over it returns to it, as it was left, on OK or Cancel. Beside
+empty one can be selected. A Framing System Type's Type Properties (`framing_system_type.rs`) have its Beam Type (its own window
+opened over this one by Edit Beam Type), Start Offset, Spacing, End Offset, Layout and Direction. A type that follows a Framing Rule has
+that rule with its Edit, New and Delete instead, and Made Of, which turns it to Beams. A window opened over it returns to it, as it was
+left, on OK or Cancel. Beside
 the rows stand a bay of its members in plan and in section, as typed so far. The rule itself carries the spacing,
 thickness, plates, headers, material, direction and a section per role; sections for systems are read from it first, the system's own
 rule fields filling what it leaves out. A system's Properties have its Level and Offset and, where it lays beams, its own Beam
-Type, Spacing, Layout, Direction and Set Back From Edges, each By Type until set there; a beam's name its Framing System, a link, and Select
+Type, Start Offset, Spacing, End Offset, Layout and Direction, each By Type until set there; a beam's name its Framing System, a link, and Select
 Framing System on the right-click menu goes from a beam or a member to it. The Structure > Framing panel has **Frame**, **Framing System**, **Place Members** and
-**Members**. **Framing System** with nothing selected draws a new system's contour (of the project's Framing System Type, one that lays
-its default beam type made if it has none) with no dialog; Finish makes the system on the plan's level and lays its members, and Cancel leaves
+**Members**. **Framing System** with nothing selected draws a new system's contour (of a Framing System Type that lays beams, one of
+the project's default beam type made if it has none) with no dialog; Finish makes the system on the plan's level and lays its beams, and Cancel leaves
 nothing. With a system selected it
-opens the system's dialog for its beams, or for its kind, host and rule; with a wall, a floor or a roof selected it opens the dialog for a new system on
-that host. A rule picked there brings its own spacing, thickness, depth, material and
+opens the system's dialog for its beams, or for its kind, host and rule; with a floor selected that has no framing of its own it opens
+the dialog for beams under it, and with a wall, a framed floor or a roof the one for a new system that takes the host's members. A rule
+picked there brings its own spacing, thickness, depth, material and
 direction, and saving the system's type or the rule itself copies the rule to every system that follows it and lays its members
 again, so a different rule changes what stands in them. Place Members
 opens the `framing_members` package as a table, prefilled from the selection; **Place by 2 Clicks** closes it and turns on the
