@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: qa-framing-inner
+  group: qa-framing-final
   cancel-in-progress: true
 env:
   CARGO_INCREMENTAL: 0
@@ -63,31 +63,22 @@ jobs:
         with: {name: window-after, path: results/, retention-days: 10}
       - if: always()
         run: cargo +stable test --locked --no-fail-fast --config ci/fast-build.toml -p bimcraft-ui-egui --lib -- framing tests::contour --skip captures_framing
-  before:
+  core:
     if: github.repository == 'gavigny/BIMCraft'
-    name: pictures (before)
+    name: core tests (${{ matrix.name }})
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: framing, args: "--test framing_beams --test framing_plies --test timber_framing"}
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
-      - uses: actions/checkout@v4
-        with: {ref: 5a39982d7ca2af47a4972fec439d1b66e6d9bfe3, path: source, persist-credentials: false}
       - run: sudo fallocate -l 12G /swap-build && sudo chmod 600 /swap-build && sudo mkswap /swap-build && sudo swapon /swap-build
-      - run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxrandr-dev libxi-dev libgl1-mesa-dev mesa-vulkan-drivers libvulkan1 libegl1 libgl1-mesa-dri
-          rustup update stable --no-self-update
+      - run: rustup update stable --no-self-update
       - uses: Swatinem/rust-cache@v2
-        with: {workspaces: "source", key: qa-before, cache-on-failure: true}
-      - name: Draw
-        working-directory: source
-        env: {CAPTURES_PR: "${{ github.workspace }}/results"}
-        run: |
-          mkdir -p "$CAPTURES_PR"
-          cp ../.github/qa/captures_framing.rs crates/ui-egui/src/tests/captures_framing.rs
-          printf '\nmod captures_framing;\n' >> crates/ui-egui/src/tests.rs
-          cargo +stable test --locked -p bimcraft-ui-egui --lib --no-fail-fast --config ci/fast-build.toml -- captures_framing:: --test-threads=2
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: {name: window-before, path: results/, retention-days: 10}
+        with: {key: qa-framing-core, cache-on-failure: true}
+      - if: matrix.name == 'framing'
+        run: cargo +stable test --locked --no-fail-fast --config ci/fast-build.toml -p bimcraft-core ${{ matrix.args }}
