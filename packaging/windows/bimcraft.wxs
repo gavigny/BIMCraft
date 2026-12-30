@@ -128,8 +128,9 @@
         <Shortcut Id="DesktopShortcut" Name="BIMCraft" Description="Building information modeling" Target="[INSTALLFOLDER]bimcraft.exe" WorkingDirectory="INSTALLFOLDER" Icon="BIMCraftIcon.ico" />
         <RegistryValue Root="HKCU" Key="Software\BIMCraft" Name="DesktopShortcut" Value="1" Type="string" KeyPath="yes" />
       </Component>
-      <!-- The family library Insert > Insert Family shows, beside the executable, where it looks for it. -->
-      <Files Directory="INSTALLFOLDER" Subdirectory="library\families" Include="library\families\**" />
+      <!-- The family library Insert > Insert Family shows, beside the executable, where it looks for it. WiX reads a relative
+           Include from this file's folder, not from the one it runs in, and packs nothing without a word: so the path is whole. -->
+      <Files Directory="INSTALLFOLDER" Subdirectory="library\families" Include="$(sys.SOURCEFILEDIR)..\..\library\families\**" />
     </Feature>
   </Package>
 
