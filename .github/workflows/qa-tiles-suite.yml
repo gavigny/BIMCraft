@@ -1,0 +1,39 @@
+name: Tiled views, suite
+on:
+  push:
+    branches: [qa/tiled-views-suite]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  suite:
+    if: github.repository == 'gavigny/BIMCraft'
+    name: suite (${{ matrix.part }} of 6)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: {part: [0, 1, 2, 3, 4, 5]}
+    steps:
+      # Where the tests were built: they find their files by that path.
+      - uses: actions/checkout@v4
+        with: {ref: 31ee65e7f5b91fcfc14914973015435eced93aef, path: source, persist-credentials: false}
+      - uses: actions/download-artifact@v4
+        with: {name: ui-after, run-id: 52827582262, github-token: "${{ github.token }}"}
+      - name: Sample plugin and a software renderer
+        run: |
+          rustup update stable --no-self-update; rustup target add wasm32-unknown-unknown --toolchain stable
+          (cd source && cargo +stable build --manifest-path crates/plugin/tests/sample-plugin/Cargo.toml --target wasm32-unknown-unknown --release)
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon0 libwayland-client0 mesa-vulkan-drivers libvulkan1 libegl1 libgl1-mesa-dri
+      - name: Test
+        run: |
+          chmod +x ui-after; root=$PWD; cd source/crates/ui-egui
+          $root/ui-after --list --format terse 2>/dev/null | sed -n 's/: test$//p' | awk -v p=${{ matrix.part }} 'NR % 6 == p' > $root/part.txt
+          wc -l < $root/part.txt
+          xargs -a $root/part.txt $root/ui-after --exact > $root/out.txt 2>&1 && ok=0 || ok=1
+          grep -a -E "^test result|FAILED|panicked at" $root/out.txt | tail -60
+          exit $ok
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: {name: "suite-${{ matrix.part }}", path: out.txt}
