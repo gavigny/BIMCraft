@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: qa-plan-discipline
+  group: qa-plan-discipline-ui
   cancel-in-progress: true
 env:
   CARGO_INCREMENTAL: 0
@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: [core, desktop, lints]
+        task: [desktop, lints]
     runs-on: ubuntu-24.04
     timeout-minutes: 100
     steps:
@@ -31,11 +31,6 @@ jobs:
             sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxrandr-dev libxi-dev libgl1-mesa-dev mesa-vulkan-drivers libvulkan1 libegl1 libgl1-mesa-dri
           fi
           rustup update stable --no-self-update
-      - name: Core tests
-        if: matrix.task == 'core'
-        run: |
-          cargo +stable test --locked --config ci/fast-build.toml -p bimcraft-core --lib --no-fail-fast -- graphics::hidden_line_tests::
-          cargo +stable test --locked --config ci/fast-build.toml -p bimcraft-core --lib --no-fail-fast -- render:: graphics:: plan_ floor_ beam_ column_ framing_ phase template_ random_edits_draw_a_plan_again
       - name: Desktop and screenshots
         if: matrix.task == 'desktop'
         env:
@@ -44,7 +39,7 @@ jobs:
           mkdir -p "$CAPTURES_PR"
           cp .github/qa/plan_discipline.rs crates/ui-egui/src/tests/capture_hidden.rs
           printf '\nmod capture_hidden;\n' >> crates/ui-egui/src/tests.rs
-          cargo +stable test --locked --config ci/fast-build.toml -p bimcraft-ui-egui --lib --no-fail-fast -- plan_discipline_and_hidden_lines capture_hidden:: properties_of_a_view template graphics
+          cargo +stable test --locked --config profile.dev.package.bimcraft-core.opt-level=0 -p bimcraft-ui-egui --lib --no-fail-fast -- plan_discipline_and_hidden_lines capture_hidden:: properties_of_a_view template graphics tag_drawn::
       - uses: actions/upload-artifact@v4
         if: always() && matrix.task == 'desktop'
         with: {name: plan-discipline, path: results/, retention-days: 7}

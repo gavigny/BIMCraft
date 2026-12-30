@@ -49,6 +49,8 @@ fn hidden_lines() {
     h.run();
     h.state_mut().open_sheet(Sheet::Plan(level));
     h.run();
+    h.get_by_role_and_label(Role::ComboBox, "Show Hidden Lines").scroll_to_me();
+    h.run();
     for (name,disc,mode) in [("arch","architectural","by_discipline"),("struct","structural","by_discipline"),("none","structural","none"),("all","architectural","all")] {
         run(&mut h.state_mut().session,"graphics", json!({"view":level,"discipline":disc,"show_hidden_lines":mode}));
         let now = h.state().canvas.current_view(level).unwrap().scale;

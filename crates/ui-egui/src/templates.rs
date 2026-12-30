@@ -29,8 +29,8 @@ use crate::{BimApp, Sheet, Status};
 const WIDTH: f32 = 860.0;
 const LIST: f32 = 270.0;
 
-/// How tall the list and the table are.
-const BODY: f32 = 380.0;
+/// A header, one row per group and the second row for Phase.
+const BODY: f32 = (ORDER.len() + 2) as f32 * ROW;
 
 /// How tall a row of the table is.
 const ROW: f32 = 26.0;
