@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: qa-framing-final
+  group: qa-framing-openings
   cancel-in-progress: true
 env:
   CARGO_INCREMENTAL: 0
@@ -25,7 +25,7 @@ jobs:
         with: {persist-credentials: false}
       - run: sudo fallocate -l 12G /swap-build && sudo chmod 600 /swap-build && sudo mkswap /swap-build && sudo swapon /swap-build
       - run: |
-          sudo apt-get update
+          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 update
           sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxrandr-dev libxi-dev libgl1-mesa-dev
           rustup update stable --no-self-update && rustup component add clippy rustfmt
       - uses: Swatinem/rust-cache@v2
@@ -46,7 +46,7 @@ jobs:
         with: {persist-credentials: false}
       - run: sudo fallocate -l 12G /swap-build && sudo chmod 600 /swap-build && sudo mkswap /swap-build && sudo swapon /swap-build
       - run: |
-          sudo apt-get update
+          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 update
           sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxrandr-dev libxi-dev libgl1-mesa-dev mesa-vulkan-drivers libvulkan1 libegl1 libgl1-mesa-dri
           rustup update stable --no-self-update
       - uses: Swatinem/rust-cache@v2

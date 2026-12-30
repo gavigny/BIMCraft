@@ -193,3 +193,36 @@ fn schedule() {
     let rows = run(&mut s, "schedule", json!({"category": "beam"}));
     std::fs::write(folder().join("schedule.json"), serde_json::to_string_pretty(&rows).unwrap()).unwrap();
 }
+
+#[test]
+fn profile() {
+    let (mut h, id, beams) = opened([1280.0, 1240.0]);
+    if !beams { return; }
+    press(&mut h, "Edit Boundary");
+    press(&mut h, "Rectangle");
+    click(&mut h, P2(1800.0, 2100.0));
+    click(&mut h, P2(4200.0, 3600.0));
+    shot(&mut h, "rectangle");
+    press(&mut h, "Finish Edit Mode");
+    assert!(h.state().sketch.is_none(), "{}", h.state().status.text);
+    shot(&mut h,"opening");
+    let m=&h.state().session.model;
+    let Some(Element::FramingSystem(sys))=m.elements.get(id) else { panic!("system missing") };
+    let pieces: Vec<_> = sys.members.iter().filter_map(|g| m.elements.id(*g)).filter(|b| {
+        m.elements.get(*b).and_then(Element::run).is_some_and(|r| r.start.dist(r.end) < 5900.0)
+    }).collect();
+    assert_eq!(pieces.len(),4,"{:?}",sys.holes);
+    for &piece in &pieces {assert_eq!(bimcraft_core::framing::beams::system_of(m,piece),Some(id));}
+    h.state_mut().selection = pieces.clone();
+    shot(&mut h, "four");
+    h.state_mut().selection = vec![pieces[1]];
+    shot(&mut h, "piece");
+    key(&mut h, Key::Delete);
+    shot(&mut h, "piece-gone");
+    h.state_mut().run("type", json!({"category": "framingsystem", "name": "Floor Beams", "spacing": 900}));
+    h.state_mut().selection = vec![id];
+    shot(&mut h,"opening-spacing");
+    h.state_mut().open_sheet(Sheet::View3D);
+    h.state_mut().selection.clear();
+    shot(&mut h, "opening-3d");
+}
