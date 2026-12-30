@@ -536,7 +536,7 @@ msgstr "Kalkulator współrzędnych: wprowadź punkt w jednym układzie i odczyt
 msgid "A cap is the rail widened to a circle over each post it runs over, where it is level. 0 makes none."
 msgstr ""
 
-#: crates/ui-egui/src/pictures.rs:300
+#: crates/ui-egui/src/pictures.rs:317
 msgid "A ceiling plan shows no pictures: paste it in a floor plan or on a sheet."
 msgstr "Plan sufitu nie pokazuje obrazów: wklej go na plan piętra lub na arkusz."
 
@@ -1016,7 +1016,7 @@ msgstr "Wzór utworzony z wybranych linii detali, który można dostosować prze
 msgid "A phase filter draws a status this way where it says Overridden."
 msgstr "Filtr faz pokazuje ten stan tam, gdzie jest napisane Nadpisano."
 
-#: crates/ui-egui/src/pictures.rs:301
+#: crates/ui-egui/src/pictures.rs:318
 #: crates/ui-egui/src/schedgrid/photos.rs:80
 msgid "A photo goes in a column of photos: pick one of its cells, then paste."
 msgstr ""
@@ -1418,7 +1418,7 @@ msgid "Above:"
 msgstr "Powyżej:"
 
 #: crates/ui-egui/src/lib.rs:10741
-#: crates/ui-egui/src/manage_links.rs:164
+#: crates/ui-egui/src/manage_links.rs:185
 msgid "Absolute"
 msgstr "Bezwzględne"
 
@@ -2046,7 +2046,7 @@ msgstr "Dodaje spoczniki wymagane przez przepisy budowlane, gdy bieg jest zbyt d
 msgid "Adds these parameters to the project: {}"
 msgstr ""
 
-#: crates/ui-egui/src/manage_links.rs:182
+#: crates/ui-egui/src/manage_links.rs:203
 #: crates/ui-egui/src/project_templates.rs:313
 msgid "Add…"
 msgstr "Dodaj…"
@@ -5502,11 +5502,12 @@ msgstr ""
 #: crates/ui-egui/src/materials.rs:1317
 #: crates/ui-egui/src/materials.rs:1509
 #: crates/ui-egui/src/materials.rs:1739
-#: crates/ui-egui/src/mesh.rs:200
+#: crates/ui-egui/src/mesh.rs:210
 #: crates/ui-egui/src/objectstyles.rs:264
 #: crates/ui-egui/src/objectstyles.rs:268
 #: crates/ui-egui/src/opening.rs:207
 #: crates/ui-egui/src/parameters.rs:917
+#: crates/ui-egui/src/pictures/quality.rs:75
 #: crates/ui-egui/src/plants.rs:825
 #: crates/ui-egui/src/plugin_form.rs:308
 #: crates/ui-egui/src/plugins.rs:403
@@ -6550,7 +6551,7 @@ msgstr ""
 msgid "Checking for updates…"
 msgstr "Sprawdzanie aktualizacji…"
 
-#: crates/core/src/commands.rs:10059
+#: crates/core/src/commands.rs:10066
 #: crates/core/src/import.rs:6207
 msgid "Checking the model"
 msgstr "Sprawdzanie modelu"
@@ -8161,7 +8162,7 @@ msgstr "Zgodnie z ruchem wskazówek zegara"
 #: crates/ui-egui/src/key_tables.rs:353
 #: crates/ui-egui/src/keynotes.rs:120
 #: crates/ui-egui/src/lib.rs:2682
-#: crates/ui-egui/src/manage_links.rs:184
+#: crates/ui-egui/src/manage_links.rs:205
 #: crates/ui-egui/src/parameters.rs:925
 #: crates/ui-egui/src/parameters.rs:950
 #: crates/ui-egui/src/phasing.rs:420
@@ -11095,7 +11096,7 @@ msgstr ""
 msgid "Department"
 msgstr ""
 
-#: crates/core/src/commands.rs:31168
+#: crates/core/src/commands.rs:31218
 msgid "Dependent"
 msgstr "Zależny"
 
@@ -11228,7 +11229,7 @@ msgstr "Odłącz górę/podstawę"
 msgid "Detach Top/Base: the tops and bases of the walls and columns their own again"
 msgstr "Odłącz górę/podstawę: przywróć niezależność górnych i dolnych końców ścian oraz słupów"
 
-#: crates/core/src/commands.rs:30760
+#: crates/core/src/commands.rs:30810
 #: crates/ui-egui/src/draw.rs:959
 #: crates/ui-egui/src/editor/document.rs:1020
 #: crates/ui-egui/src/editor/document.rs:1711
@@ -11821,7 +11822,7 @@ msgid "Done."
 msgstr "Gotowe."
 
 #: crates/core/src/commands.rs:819
-#: crates/core/src/commands.rs:25435
+#: crates/core/src/commands.rs:25485
 #: crates/core/src/table.rs:1207
 #: crates/core/src/tag_types.rs:906
 #: crates/ui-egui/src/curtain.rs:719
@@ -11983,7 +11984,7 @@ msgstr ""
 msgid "Downward"
 msgstr ""
 
-#: crates/core/src/commands.rs:30831
+#: crates/core/src/commands.rs:30881
 #: crates/ui-egui/src/fillpatterns.rs:593
 msgid "Drafting"
 msgstr "Rysowanie"
@@ -14565,7 +14566,7 @@ msgstr "Nazwa pliku"
 msgid "Files"
 msgstr "Pliki"
 
-#: crates/ui-egui/src/manage_links.rs:233
+#: crates/ui-egui/src/manage_links.rs:254
 #: crates/ui-rune/src/ui/discipline.rs:214
 msgid "Files of this kind"
 msgstr "Pliki tego typu"
@@ -15046,7 +15047,7 @@ msgstr ""
 msgid "Finish or cancel the sketch before leaving its plan."
 msgstr "Zakończ lub anuluj szkic przed opuszczeniem jego rzutu."
 
-#: crates/ui-egui/src/pictures.rs:360
+#: crates/ui-egui/src/pictures.rs:392
 msgid "Finish or cancel the sketch first, then drop the pictures."
 msgstr "Najpierw zakończ lub anuluj szkic, a potem upuść obrazy."
 
@@ -15758,7 +15759,7 @@ msgstr "Czcionka"
 msgid "Fonts Substituted"
 msgstr "Zastąpione czcionki"
 
-#: crates/ui-egui/src/mesh.rs:96
+#: crates/ui-egui/src/mesh.rs:107
 msgid "Fonts the PDF doesn't hold, drawn in a stand-in: {}"
 msgstr "Czcionki nieosadzone w pliku PDF są wyświetlane czcionką zastępczą: {}"
 
@@ -16584,9 +16585,9 @@ msgstr ""
 msgid "Grand totals"
 msgstr ""
 
-#: crates/core/src/commands.rs:25299
-#: crates/core/src/commands.rs:25324
-#: crates/core/src/commands.rs:25327
+#: crates/core/src/commands.rs:25349
+#: crates/core/src/commands.rs:25374
+#: crates/core/src/commands.rs:25377
 #: crates/core/src/table.rs:584
 msgid "Graphic"
 msgstr ""
@@ -16608,7 +16609,7 @@ msgid "Graphic Overrides"
 msgstr "Nadpisania graficzne"
 
 #: crates/core/src/commands.rs:3353
-#: crates/core/src/commands.rs:25436
+#: crates/core/src/commands.rs:25486
 #: crates/ui-egui/src/browser.rs:2577
 #: crates/ui-egui/src/lib.rs:9322
 #: crates/ui-egui/src/schedgrid/ribbon.rs:88
@@ -17553,6 +17554,10 @@ msgstr ""
 msgid "High contrast colour"
 msgstr "Kolor o wysokim kontraście"
 
+#: crates/ui-egui/src/pictures/quality.rs:56
+msgid "High quality"
+msgstr ""
+
 #: crates/ui-egui/src/site/landscape.rs:460
 msgid "Highest"
 msgstr ""
@@ -18169,6 +18174,11 @@ msgstr ""
 msgid "Image"
 msgstr "Obraz"
 
+#: crates/core/src/commands.rs:7664
+#: crates/ui-egui/src/pictures/quality.rs:46
+msgid "Image resolution"
+msgstr ""
+
 #: crates/ui-egui/src/lib.rs:9506
 msgid "Image: a PNG, JPEG or WebP picture placed under the model in the plans of this plan's level, moved and sized as an element"
 msgstr ""
@@ -18291,7 +18301,7 @@ msgstr "Importuj katalog ODS"
 msgid "Import OpenStreetMap"
 msgstr "Importuj OpenStreetMap"
 
-#: crates/ui-egui/src/mesh.rs:174
+#: crates/ui-egui/src/mesh.rs:184
 msgid "Import PDF"
 msgstr "Importuj PDF"
 
@@ -18893,7 +18903,7 @@ msgstr ""
 msgid "Instance/Type"
 msgstr "Wystąpienie/typ"
 
-#: crates/ui-egui/src/manage_links.rs:144
+#: crates/ui-egui/src/manage_links.rs:165
 msgid "Instances"
 msgstr "Wystąpienia"
 
@@ -19261,7 +19271,7 @@ msgstr "Nie ma jeszcze identyfikatora: najpierw zastosuj otwarte zmiany"
 msgid "It has no value"
 msgstr ""
 
-#: crates/ui-egui/src/mesh.rs:181
+#: crates/ui-egui/src/mesh.rs:191
 msgid "It has {} pages. Pick the one to place:"
 msgstr "Ma {} stron. Wybierz stronę do umieszczenia:"
 
@@ -21771,7 +21781,7 @@ msgstr "Zarządzaj"
 
 #: crates/core/src/commands.rs:382
 #: crates/ui-egui/src/lib.rs:9482
-#: crates/ui-egui/src/manage_links.rs:116
+#: crates/ui-egui/src/manage_links.rs:137
 #: crates/ui-rune/src/discipline/linkset.rs:107
 msgid "Manage Links"
 msgstr "Zarządzaj łączami"
@@ -23489,7 +23499,7 @@ msgstr "NIEZAMKNIĘTE"
 #: crates/ui-egui/src/electrical.rs:347
 #: crates/ui-egui/src/framing_ui.rs:843
 #: crates/ui-egui/src/lib.rs:11464
-#: crates/ui-egui/src/manage_links.rs:144
+#: crates/ui-egui/src/manage_links.rs:165
 #: crates/ui-egui/src/materials.rs:851
 #: crates/ui-egui/src/objectstyles.rs:241
 #: crates/ui-egui/src/objectstyles.rs:242
@@ -24988,7 +24998,7 @@ msgstr ""
 msgid "Nothing of the line would be left."
 msgstr ""
 
-#: crates/ui-egui/src/manage_links.rs:138
+#: crates/ui-egui/src/manage_links.rs:159
 msgid "Nothing of this kind is linked or imported."
 msgstr "Nie połączono ani nie zaimportowano żadnego elementu tego rodzaju."
 
@@ -25227,8 +25237,9 @@ msgstr "Liczbowy"
 #: crates/ui-egui/src/lineweights.rs:170
 #: crates/ui-egui/src/links.rs:113
 #: crates/ui-egui/src/materials.rs:1740
-#: crates/ui-egui/src/mesh.rs:201
+#: crates/ui-egui/src/mesh.rs:211
 #: crates/ui-egui/src/objectstyles.rs:269
+#: crates/ui-egui/src/pictures/quality.rs:76
 #: crates/ui-egui/src/presets.rs:535
 #: crates/ui-egui/src/printsets.rs:251
 #: crates/ui-egui/src/printsets.rs:310
@@ -26142,6 +26153,10 @@ msgstr "Początek (mm): {}"
 msgid "Original"
 msgstr "Oryginał"
 
+#: crates/ui-egui/src/pictures/quality.rs:53
+msgid "Original size"
+msgstr ""
+
 #: crates/core/src/shortcuts.rs:38
 #: crates/ui-egui/src/lib.rs:756
 msgid "Orthogonal Guides"
@@ -26426,11 +26441,11 @@ msgstr "Strona"
 msgid "Page numbers and runs of them, by commas: 1, 3, 5-7"
 msgstr "Numery stron i zakresy, oddzielone przecinkami: 1, 3, 5-7"
 
-#: crates/ui-egui/src/mesh.rs:243
+#: crates/ui-egui/src/mesh.rs:253
 msgid "Page {}"
 msgstr "Strona {}"
 
-#: crates/ui-egui/src/mesh.rs:221
+#: crates/ui-egui/src/mesh.rs:231
 msgid "Page {}  ({} × {} mm)"
 msgstr "Strona {}  ({} × {} mm)"
 
@@ -26811,7 +26826,8 @@ msgstr "Wklej wymiary do tych widoków:"
 msgid "Paste: click where the copies go; Esc cancels."
 msgstr "Wklej: kliknij miejsce docelowe kopii; Esc anuluje."
 
-#: crates/core/src/commands.rs:17527
+#: crates/core/src/commands.rs:17565
+#: crates/ui-egui/src/pictures.rs:333
 msgid "Pasted picture"
 msgstr "Wklejony obraz"
 
@@ -26870,7 +26886,7 @@ msgstr ""
 msgid "Path Length"
 msgstr ""
 
-#: crates/ui-egui/src/manage_links.rs:144
+#: crates/ui-egui/src/manage_links.rs:165
 msgid "Path Type"
 msgstr "Typ ścieżki"
 
@@ -27098,7 +27114,7 @@ msgstr "Fazowanie"
 msgid "Phasing (PH): the project's phases in order, the phase filters that show them, and how a filter draws each"
 msgstr "Fazowanie (PH): fazy projektu w kolejności, filtry wyświetlające je oraz sposób, w jaki każdy filtr je rysuje"
 
-#: crates/core/src/photos.rs:179
+#: crates/core/src/photos.rs:193
 #: crates/ui-egui/src/schedgrid/photos.rs:70
 msgid "Photo"
 msgstr ""
@@ -27796,7 +27812,7 @@ msgstr "Wskaż…"
 msgid "Picture"
 msgstr "Obraz"
 
-#: crates/ui-egui/src/pictures.rs:325
+#: crates/ui-egui/src/pictures.rs:357
 msgid "Picture pasted. Drag it to move it."
 msgstr "Obraz wklejony. Przeciągnij, aby go przesunąć."
 
@@ -27808,20 +27824,20 @@ msgstr "Obraz wklejony. Przeciągnij, aby go przesunąć."
 msgid "Pictures"
 msgstr "Obrazy"
 
-#: crates/ui-egui/src/pictures.rs:365
+#: crates/ui-egui/src/pictures.rs:397
 msgid "Pictures go in floor plans, sections, elevations, drafting views and sheets: open one, then drop them there."
 msgstr "Obrazy umieszcza się na rzutach, przekrojach, elewacjach, widokach kreślarskich i arkuszach: otwórz jeden z nich i tam je upuść."
 
-#: crates/ui-egui/src/pictures.rs:298
-#: crates/ui-egui/src/pictures.rs:302
+#: crates/ui-egui/src/pictures.rs:315
+#: crates/ui-egui/src/pictures.rs:319
 msgid "Pictures go in floor plans, sections, elevations, drafting views and sheets: open one, then paste."
 msgstr "Obrazy umieszcza się na rzutach, przekrojach, elewacjach, widokach kreślarskich i arkuszach: otwórz jeden z nich, a potem wklej."
 
-#: crates/ui-egui/src/pictures.rs:372
+#: crates/ui-egui/src/pictures.rs:404
 msgid "Pictures left out, past the most a project holds: {}"
 msgstr "Pominięte obrazy ponad maksimum projektu: {}"
 
-#: crates/ui-egui/src/pictures.rs:400
+#: crates/ui-egui/src/pictures.rs:447
 msgid "Pictures placed. Drag them to move them."
 msgstr "Obrazy umieszczone. Przeciągnij je, aby przesunąć."
 
@@ -28488,7 +28504,7 @@ msgstr ""
 msgid "Plant Library: Sources and Licences"
 msgstr ""
 
-#: crates/core/src/commands.rs:11559
+#: crates/core/src/commands.rs:11566
 msgid "Plant List"
 msgstr ""
 
@@ -29448,7 +29464,7 @@ msgid "Properties over the Project Browser on the left, every panel and tool sho
 msgstr "Właściwości nad Przeglądarką projektu po lewej stronie, wszystkie panele i narzędzia ponownie widoczne jak na początku"
 
 #: crates/core/src/commands.rs:1314
-#: crates/core/src/commands.rs:18256
+#: crates/core/src/commands.rs:18306
 #: crates/core/src/tag_types.rs:921
 #: crates/ui-egui/src/site/toposolid.rs:120
 msgid "Property Line"
@@ -29959,8 +29975,8 @@ msgstr ""
 msgid "Reading the IFC file"
 msgstr "Odczytywanie pliku IFC"
 
-#: crates/core/src/commands.rs:9991
-#: crates/core/src/commands.rs:10016
+#: crates/core/src/commands.rs:9998
+#: crates/core/src/commands.rs:10023
 msgid "Reading the file"
 msgstr "Odczytywanie pliku"
 
@@ -30469,13 +30485,13 @@ msgstr "Powiązane"
 msgid "Relationship"
 msgstr "Relacja"
 
-#: crates/ui-egui/src/manage_links.rs:163
+#: crates/ui-egui/src/manage_links.rs:184
 msgid "Relative"
 msgstr "Względny"
 
 #: crates/core/src/shortcuts.rs:89
 #: crates/ui-egui/src/browser.rs:2177
-#: crates/ui-egui/src/manage_links.rs:178
+#: crates/ui-egui/src/manage_links.rs:199
 #: crates/ui-rune/src/discipline/linkset.rs:145
 #: crates/ui-rune/src/discipline/pyaddins.rs:645
 msgid "Reload"
@@ -30498,7 +30514,7 @@ msgstr "Wczytaj ponownie CAD"
 msgid "Reload From"
 msgstr "Wczytaj ponownie z"
 
-#: crates/ui-egui/src/manage_links.rs:179
+#: crates/ui-egui/src/manage_links.rs:200
 #: crates/ui-rune/src/discipline/linkset.rs:146
 msgid "Reload From…"
 msgstr "Wczytaj ponownie z…"
@@ -30519,7 +30535,7 @@ msgstr "Wczytaj ponownie łącza"
 msgid "Reload: read the scripts and buttons again, and look for Python again"
 msgstr "Wczytaj ponownie: odczytaj skrypty i przyciski jeszcze raz oraz ponownie wyszukaj Pythona"
 
-#: crates/ui-egui/src/manage_links.rs:193
+#: crates/ui-egui/src/manage_links.rs:214
 msgid "Reloaded {}."
 msgstr "Wczytano ponownie {}."
 
@@ -32664,7 +32680,7 @@ msgstr "Najpierw zapisz ten projekt: dołączenie ładuje do tego okna projekt g
 msgid "Save this tab's rules to an XML file, to use in another project"
 msgstr "Zapisz reguły z tej karty w pliku XML, aby użyć ich w innym projekcie"
 
-#: crates/ui-egui/src/manage_links.rs:144
+#: crates/ui-egui/src/manage_links.rs:165
 msgid "Saved Path"
 msgstr "Zapisana ścieżka"
 
@@ -35685,6 +35701,10 @@ msgstr "Ustawienie standardowe:"
 msgid "Standard name"
 msgstr "Nazwa standardu"
 
+#: crates/ui-egui/src/pictures/quality.rs:54
+msgid "Standard quality"
+msgstr ""
+
 #: crates/ui-egui/src/properties.rs:11851
 #: crates/ui-egui/src/properties.rs:11860
 msgid "Standard rule pens"
@@ -35864,7 +35884,7 @@ msgstr "Położenia"
 msgid "Stations are where the sections are cut, along a beam or a column; blank is the middle of each zone of stirrups of a beam, and the foot, middle and head of a column. A footing and a floor take none."
 msgstr "Położenia przekrojów poprzecznych wzdłuż belki lub słupa; puste pole oznacza środek każdej strefy strzemion belki oraz dół, środek i górę słupa. Stopa i podłoga nie mają położeń."
 
-#: crates/ui-egui/src/manage_links.rs:144
+#: crates/ui-egui/src/manage_links.rs:165
 #: crates/ui-rune/src/discipline/linkset.rs:134
 msgid "Status"
 msgstr "Status"
@@ -38831,6 +38851,10 @@ msgstr "Projekt pozostaje w niezmienionym stanie."
 msgid "The project stops using the active dictionary. The file is not deleted."
 msgstr "Projekt przestaje korzystać z aktywnego słownika. Plik nie zostanie usunięty."
 
+#: crates/ui-egui/src/pictures/quality.rs:48
+msgid "The project will store fewer pixels. Small text may lose detail."
+msgstr ""
+
 #: crates/ui-egui/src/script.rs:39
 #: crates/ui-rune/src/discipline/script.rs:24
 msgid "The project would then have {} warnings."
@@ -40755,7 +40779,7 @@ msgid "Topology: {} ({} triangles)"
 msgstr "Topologia: {} ({} trójkąty)"
 
 #: crates/core/src/commands.rs:1371
-#: crates/core/src/commands.rs:18536
+#: crates/core/src/commands.rs:18586
 #: crates/core/src/site/graded.rs:100
 #: crates/core/src/site/import.rs:425
 #: crates/core/src/site/split.rs:396
@@ -41891,7 +41915,7 @@ msgstr ""
 msgid "Unlink from Dictionary"
 msgstr "Odłącz od słownika"
 
-#: crates/ui-egui/src/manage_links.rs:180
+#: crates/ui-egui/src/manage_links.rs:201
 #: crates/ui-rune/src/discipline/linkset.rs:147
 msgid "Unload"
 msgstr "Wyładuj"
@@ -41915,11 +41939,11 @@ msgstr "Odblokuj"
 msgid "Unlock alignment"
 msgstr "Odblokuj wyrównanie"
 
-#: crates/core/src/commands.rs:31793
+#: crates/core/src/commands.rs:31843
 msgid "Unnamed"
 msgstr "Bez nazwy"
 
-#: crates/core/src/commands.rs:10033
+#: crates/core/src/commands.rs:10040
 msgid "Unpacking the project"
 msgstr "Rozpakowywanie projektu"
 
@@ -43807,7 +43831,7 @@ msgid "Winders:"
 msgstr "Stopnie zabiegowe:"
 
 #: crates/core/src/commands.rs:838
-#: crates/core/src/commands.rs:25435
+#: crates/core/src/commands.rs:25485
 #: crates/core/src/table.rs:1207
 #: crates/core/src/tag_types.rs:907
 #: crates/ui-egui/src/curtain.rs:719
