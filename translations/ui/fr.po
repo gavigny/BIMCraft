@@ -70641,3 +70641,9 @@ msgstr ""
 #: crates/ui-egui/src/framing_system_type.rs:40
 #~ msgid "Studs, Joists or Rafters"
 #~ msgstr "Montants, solives ou chevrons"
+
+msgid "Actual Spacing"
+msgstr "Entraxe réel"
+
+msgid "Spacing Rule"
+msgstr "Règle d’espacement"
