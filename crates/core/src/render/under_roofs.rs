@@ -38,15 +38,17 @@ impl Top {
 
     /// How high its top is over `q`: the highest of the pieces there, where they meet; none beside it or in a hole.
     fn at(&self, q: P2) -> Option<f64> {
-        let over = self.pieces.iter().zip(&self.boxes).filter(|((ring, ..), b)| on(ring, **b, q));
+        // The tolerance that closes seams between roof pieces would extend a slab into its openings.
+        let edge = if self.floor { 1e-8 } else { EDGE };
+        let over = self.pieces.iter().zip(&self.boxes).filter(|((ring, ..), b)| on(ring, **b, q, edge));
         over.map(|((_, _, top), _)| top.at(q)).reduce(f64::max)
     }
 }
 
 /// Whether `q` is on the piece `ring`, whose box is `(lo, hi)`, or its edge.
-fn on(ring: &[P2], (lo, hi): (P2, P2), q: P2) -> bool {
-    let near = lo.0 - EDGE <= q.0 && q.0 <= hi.0 + EDGE && lo.1 - EDGE <= q.1 && q.1 <= hi.1 + EDGE;
-    near && (geom::contains(ring, q) || geom::ring_edges(ring).any(|(a, b)| geom::dist_to_segment(q, a, b) <= EDGE))
+fn on(ring: &[P2], (lo, hi): (P2, P2), q: P2, edge: f64) -> bool {
+    let near = lo.0 - edge <= q.0 && q.0 <= hi.0 + edge && lo.1 - edge <= q.1 && q.1 <= hi.1 + edge;
+    near && (geom::contains(ring, q) || geom::ring_edges(ring).any(|(a, b)| geom::dist_to_segment(q, a, b) <= edge))
 }
 
 /// The roofs and floors this plan sees from above.

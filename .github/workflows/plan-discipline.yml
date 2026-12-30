@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: qa-plan-discipline-ui
+  group: qa-plan-discipline-edges
   cancel-in-progress: true
 env:
   CARGO_INCREMENTAL: 0
@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: [desktop, lints]
+        task: [core, desktop, lints]
     runs-on: ubuntu-24.04
     timeout-minutes: 100
     steps:
@@ -31,6 +31,10 @@ jobs:
             sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxrandr-dev libxi-dev libgl1-mesa-dev mesa-vulkan-drivers libvulkan1 libegl1 libgl1-mesa-dri
           fi
           rustup update stable --no-self-update
+      - name: Core tests
+        if: matrix.task == 'core'
+        run: |
+          cargo +stable test --locked --config profile.dev.package.bimcraft-core.opt-level=0 -p bimcraft-core --lib --no-fail-fast -- render:: graphics:: geom::tests:: plan_ floor_ beam_ column_ framing_ phase template_ random_edits_draw_a_plan_again
       - name: Desktop and screenshots
         if: matrix.task == 'desktop'
         env:
