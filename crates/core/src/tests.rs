@@ -7843,6 +7843,7 @@ fn a_file_of_a_format_past_this_one_is_refused_as_newer() {
     // 61 the parameters every project has from the start named before one has a value: Manufacturer, Fire Rating, a room's Department.
     // 62 is reference sections, and a section head's sheet and number there.
     // 62 a text type's opaque background.
+    // 62 is a text note's list of leaders, each with an optional elbow.
     assert_eq!(FORMAT, 62);
     let mut s = Session::new();
     house(&mut s);

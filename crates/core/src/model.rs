@@ -705,6 +705,8 @@ pub const MAX_SLOPE: f64 = 75.0;
 /// to 61 would draw the mark as a section of its own, and refuse the heading. A file of 61 needs no step: it holds neither.
 /// 62: a text type may have an opaque background (`TextType::background`); a build that reads up to 61 would draw its text over
 /// what it hides, and lose it on save. A file of 61 needs no step: without it a text type is transparent, as it was.
+/// 62: a text note can point to several places, with an elbow of its own for each. A reader of 61 would silently lose
+/// these references. Its single `leader` still works as written, so older files need no conversion.
 pub const FORMAT: u32 = 62;
 /// The most a newel at a landing runs down below it, mm.
 pub const MAX_LANDING_DROP: f64 = 3000.0;
@@ -2813,6 +2815,9 @@ pub struct Note {
     pub angle: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub leader: Option<P2>,
+    /// In place of `leader`, targets that stay put when the note alone moves.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub leaders: Vec<crate::text::leaders::Leader>,
     #[serde(default, skip_serializing_if = "LeaderKind::is_straight")]
     pub leader_kind: LeaderKind,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -2879,6 +2884,7 @@ impl Note {
             size: None,
             angle: 0.0,
             leader: None,
+            leaders: Vec::new(),
             leader_kind: LeaderKind::Straight,
             override_format: false,
             runs: Vec::new(),
@@ -17250,9 +17256,7 @@ impl Model {
                 crate::text::check_runs(who, &n.runs, len)?;
                 n.check_block(who)?;
                 coord(&format!("{who} angle"), n.angle)?;
-                if let Some(l) = n.leader {
-                    point(&format!("{who} leader"), l)?;
-                }
+                n.check_leaders(who)?;
             }
             Element::Annotation(a) => {
                 point(who, a.at)?;
