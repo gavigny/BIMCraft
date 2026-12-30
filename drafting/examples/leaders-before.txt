@@ -1,0 +1,6 @@
+drafting_view {"name":"Example","scale":10,"crop":[[-55,-60],[655,260]]}
+line_style {"name":"Outline","pen":3,"color":[80,108,126]}
+detail_line {"view":"Example","style":"Outline","start":[30,0],"end":[170,0]}
+detail_line {"view":"Example","style":"Outline","start":[430,0],"end":[570,0]}
+text {"view":"Example","at":[244,190],"text":"SEAL","leader_kind":"two_segment","leader":[100,0]}
+export {"view":"Example","format":"pdf","path":"leaders.pdf","overwrite":true}

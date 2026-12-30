@@ -1,0 +1,8 @@
+drafting_view {"name":"Example","scale":10,"crop":[[-55,-70],[455,200]]}
+line_style {"name":"Pen 4","pen":4}
+detail_line {"view":"Example","style":"Pen 4","start":[0,0],"end":[400,0]}
+dimension_type {"name":"Pen 4","line_pen":4,"tick":"none","text_size":2.5,"units":"mm","decimals":0}
+dimension {"view":"Example","kind":"linear","orient":"horizontal","at":[200,90],"type":"Pen 4","refs":[{"id":100003,"point":"start"},{"id":100003,"point":"end"}]}
+export {"view":"Example","format":"pdf","path":"weights-10.pdf","overwrite":true}
+drafting_view {"id":100002,"scale":25}
+export {"view":"Example","format":"pdf","path":"weights-25.pdf","overwrite":true}

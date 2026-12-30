@@ -1,0 +1,8 @@
+drafting_view {"name":"Example","scale":10,"crop":[[-75,-55],[675,265]]}
+line_style {"name":"Outline","pen":2,"color":[101,120,138]}
+detail_line {"view":"Example","style":"Outline","start":[0,0],"end":[300,0]}
+detail_line {"view":"Example","style":"Outline","start":[300,0],"end":[600,0]}
+dimension_type {"name":"Example ticks","tick":"diagonal","tick_size":3,"line_pen":3,"tick_pen":11,"text_size":2.8,"units":"mm","decimals":0}
+dimension {"view":"Example","kind":"linear","orient":"horizontal","at":[150,110],"type":"Example ticks","refs":[{"id":100003,"point":"start"},{"id":100003,"point":"end"}]}
+dimension {"view":"Example","kind":"linear","orient":"horizontal","at":[450,110],"type":"Example ticks","refs":[{"id":100004,"point":"start"},{"id":100004,"point":"end"}]}
+export {"view":"Example","format":"pdf","path":"ticks.pdf","overwrite":true}

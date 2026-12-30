@@ -1,0 +1,10 @@
+modify {"id":100005,"leaders":[{"end":[100,0],"elbow":[190,177.5]},{"end":[500,0],"elbow":[385,177.5]}]}
+export {"view":"Example","format":"pdf","path":"elbows.pdf","overwrite":true}
+move {"ids":[100005],"by":[20,30]}
+export {"view":"Example","format":"pdf","path":"moved.pdf","overwrite":true}
+modify {"id":100005,"leader_kind":"curved"}
+export {"view":"Example","format":"pdf","path":"curved.pdf","overwrite":true}
+modify {"id":100005,"leader_kind":"straight"}
+export {"view":"Example","format":"pdf","path":"straight.pdf","overwrite":true}
+modify {"id":100005,"leaders":[]}
+export {"view":"Example","format":"pdf","path":"removed.pdf","overwrite":true}
