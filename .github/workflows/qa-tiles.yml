@@ -43,7 +43,7 @@ jobs:
           printf '\nmod tile_speed;\n' >> crates/ui-egui/src/tests.rs
           sed -i 's/Self(!cfg!(test))/Self(!cfg!(test) || std::env::var_os("TILE_BENCH").is_some())/' crates/ui-egui/src/section.rs
           git diff --stat
-          cargo +stable test --locked --config ci/fast-build.toml -p bimcraft-ui-egui --lib --no-run --message-format=json > build.json
+          cargo +stable test --locked --config ci/fast-build.toml -p bimcraft-ui-egui --lib --no-run --message-format=json-render-diagnostics > build.json
           exe=$(jq -r 'select(.executable != null and .target.name == "bimcraft_ui_egui") | .executable' build.json | tail -1)
           cp "$exe" ../ui-${{ matrix.name }}
           strip ../ui-${{ matrix.name }}
@@ -65,6 +65,17 @@ jobs:
           cargo +stable fmt --check
           cargo +stable clippy --locked -p bimcraft-ui-egui --all-targets -- -D warnings
           cargo +stable clippy --locked -p bimcraft-ui-egui --lib -- -D warnings
+
+  docs:
+    if: github.repository == 'gavigny/BIMCraft'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: fix/tiled-views-keep-their-pictures, persist-credentials: false}
+      - run: |
+          rustup update stable --no-self-update
+          cargo +stable test --locked --config ci/fast-build.toml -p bimcraft-core --test agent_docs
 
   speed:
     needs: build
