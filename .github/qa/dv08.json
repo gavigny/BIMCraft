@@ -1,0 +1,4 @@
+[{"name": "list held to 10,000", "edit": "sed -i 's/ids_param_with_limit(c, &other, p, usize::MAX)/ids_param(c, \\&other, p)/' crates/core/src/commands.rs", "target": "--lib",
+  "tests": "a_selection_of_more_than_ten_thousand +a_large_insert_that_fails"},
+ {"name": "no cancel", "edit": "sed -i '/^            p.check()?;$/d' crates/core/src/insert.rs", "target": "--lib",
+  "tests": "+a_selection_of_more_than_ten_thousand a_large_insert_that_fails"}]
