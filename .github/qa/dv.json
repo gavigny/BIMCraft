@@ -10,7 +10,7 @@
   "name": "dv11 bare callouts, schedule keeps",
   "ref": "feat/detail-numbers-any-view",
   "target": "--test view_references",
-  "edit": "sed -i 's/if let Some(reference) = v.target.or_else(|| m.elements.guid(id)).and_then(|view| sheet_reference(m, view)) {/if let Some(reference) = None::<String> {/' crates/core/src/render.rs; sed -i 's/_ => number.filter(|_| sheet::has_view_title(m, with)),/_ => number,/' crates/core/src/commands.rs",
+  "edit": "sed -i 's/^    sheet_reference(m, v.target.or_else(|| m.elements.guid(id))?)$/    sheet_reference(m, v.target.or_else(|| m.elements.guid(id))?).filter(|_| false)/' crates/core/src/render.rs; sed -i 's/_ => number.filter(|_| sheet::has_view_title(m, with)),/_ => number,/' crates/core/src/commands.rs",
   "tests": "a_callouts_mark_prints a_schedule_has_no_number"
  },
  {
