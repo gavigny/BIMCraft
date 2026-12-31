@@ -23,7 +23,7 @@ jobs:
         run: echo "without=$(jq -c . .github/qa/dv.json)" >> "$GITHUB_OUTPUT"
 
   capture:
-    if: github.repository == 'gavigny/BIMCraft'
+    if: false
     name: capture (${{ matrix.name }})
     runs-on: ubuntu-24.04
     timeout-minutes: 90

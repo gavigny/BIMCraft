@@ -1,16 +1,25 @@
 [
  {
-  "name": "dv11 no room in the plan",
+  "name": "dv11 number cleared (kept as it is)",
   "ref": "feat/detail-numbers-any-view",
+  "package": "bimcraft-ui-egui",
   "target": "--lib",
-  "edit": "sed -i '/Element::DetailView(v) if m.same(v.parent, key) => extent.extend(callout_extent/d' crates/core/src/render.rs",
-  "tests": "a_plans_frame_takes_in_the_callouts"
+  "edit": "echo >> README.md",
+  "tests": "+a_viewports_detail_number_is_edited"
  },
  {
-  "name": "dv11 frame not asked again",
+  "name": "dv11 blank does not clear",
   "ref": "feat/detail-numbers-any-view",
-  "target": "--test view_boxes",
-  "edit": "sed -i 's/Element::Viewport(v) => flat(render::callouts_extent(m, v.view)),/Element::Viewport(_) => Some(Reach::default()),/' crates/core/src/sheet/kept.rs",
-  "tests": "a_callouts_reference_moves_the_frame +an_edit_inside_asks_no_view"
+  "package": "bimcraft-ui-egui",
+  "target": "--lib",
+  "edit": "sed -i 's/\"\" => change = Some((\"detail_number\", Value::Null)),/\"\" => {}/' crates/ui-egui/src/properties.rs",
+  "tests": "a_viewports_detail_number_is_edited"
+ },
+ {
+  "name": "dv07 corner held in one type alone",
+  "ref": "feat/family-symbols-join",
+  "target": "--lib",
+  "edit": "sed -i 's/types.iter().all(holds)/types.iter().any(holds)/' crates/core/src/family/join.rs",
+  "tests": "formulas_join_where +a_corner_is_joined"
  }
 ]
