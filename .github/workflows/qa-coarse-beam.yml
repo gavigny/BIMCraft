@@ -1,5 +1,5 @@
-# On this branch alone, never part of a pull request: the one-line beams' tests with and without the change, the whole suite in parts, pictures.
-name: Coarse beams
+# On this branch alone, never part of a pull request: what isn't the core's tests, set up as ci.yml does; and the 3D card's test on main.
+name: Coarse beams, the rest
 on:
   push:
     branches: [qa/coarse-beam]
@@ -12,95 +12,29 @@ env:
   CARGO_INCREMENTAL: 0
   MAIN: a8fe4fe8faab19ce33f98b0002a38004ab3d821c
 jobs:
-  build-core:
-    if: github.repository == 'gavigny/BIMCraft'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-        with: {persist-credentials: false}
-      - run: rustup update stable --no-self-update && rustup default stable
-      - run: |
-          cargo test --locked --config ci/fast-build.toml -p bimcraft-core --lib --no-run --message-format=json > build.json
-          exe=$(jq -r 'select(.reason=="compiler-artifact" and .profile.test and .executable) | .executable' build.json | tail -1)
-          mkdir out && cp "$exe" out/core-tests
-      - uses: actions/upload-artifact@v4
-        with: {name: core-tests, path: out/, retention-days: 3}
-  core:
-    needs: build-core
-    name: core (${{ matrix.part }})
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [new, "0", "1", "2", "3", oracles, sweep0, sweep1, sweep2, sweep3]
-    env:
-      PART: ${{ matrix.part }}
-    steps:
-      - uses: actions/checkout@v4
-        with: {persist-credentials: false}
-      - uses: actions/download-artifact@v4
-        with: {name: core-tests, path: out}
-      - run: |
-          chmod +x out/core-tests; bin=$PWD/out/core-tests; export CARGO_MANIFEST_DIR=$PWD/crates/core; cd crates/core
-          case $PART in
-            new) "$bin" at_coarse ;;
-            oracles) "$bin" view3d::update::tests::random_edits oracle_tests::random_edits_bring_a_section oracle_tests::random_edits_draw_a_plan_again ;;
-            sweep*) SWEEP_SHARD=${PART#sweep}/4 "$bin" hostile_params_never_panic_or_break_the_model ;;
-            *) "$bin" --list --format terse | sed -n 's/: test$//p' | grep -v 'hostile_params_never_panic_or_break_the_model\|view3d::update::tests::random_edits\|oracle_tests::random_edits_bring_a_section\|oracle_tests::random_edits_draw_a_plan_again' | awk "NR % 4 == $PART" > /tmp/names
-               wc -l < /tmp/names; mapfile -t names < /tmp/names; "$bin" --exact "${names[@]}" > /tmp/log 2>&1; code=$?; tail -40 /tmp/log; exit $code ;;
-          esac
-  without:
-    if: github.repository == 'gavigny/BIMCraft'
-    name: new tests without the change
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-        with: {persist-credentials: false, fetch-depth: 0}
-      - run: rustup update stable --no-self-update && rustup default stable
-      - run: |
-          git fetch -q https://github.com/IPedrax/bimcraft "$MAIN" && git checkout "$MAIN" -- crates/core/src/render.rs crates/core/src/runs.rs
-          git diff --stat HEAD
-          cargo test --locked --config ci/fast-build.toml -p bimcraft-core --lib --no-run
-          cargo test --locked --config ci/fast-build.toml -p bimcraft-core --lib -- at_coarse > log 2>&1 && { cat log; echo 'they pass without it'; exit 1; }
-          grep -v '^$' log | tail -60; grep -q '0 passed; 3 failed' log || grep -qE '[0-9]+ passed; 3 failed' log
-  suite:
+  run:
     if: github.repository == 'gavigny/BIMCraft'
     name: ${{ matrix.name }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.on }}
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {name: lints, run: "cargo fmt --check && cargo i18n check && cargo clippy --locked --workspace --all-targets -- -D warnings"}
-          - {name: core integration, run: "cargo test --locked --no-fail-fast --config ci/fast-build.toml -p bimcraft-core --test '*'"}
-          - {name: the rest, run: "cargo test --locked --no-fail-fast --config ci/fast-build.toml --workspace --exclude bimcraft-core"}
-          - {name: pictures before, ref: main, pictures: before}
-          - {name: pictures after, pictures: after}
+          - {name: desktop, on: ubuntu-22.04, run: "cargo test --locked --no-fail-fast --config ci/fast-build.toml -p bimcraft-ui-egui"}
+          - {name: other crates, on: ubuntu-22.04, run: "cargo test --locked --no-fail-fast --config ci/fast-build.toml --workspace --exclude bimcraft-core --exclude bimcraft-ui-egui"}
+          - {name: 3D card on main, on: ubuntu-24.04, card: "mesa-vulkan-drivers libvulkan1 libegl1 libgl1-mesa-dri", run: "git fetch -q https://github.com/IPedrax/bimcraft $MAIN && git checkout -q $MAIN && git log -1 --oneline && cargo test --locked --config ci/fast-build.toml -p bimcraft-ui-egui --lib -- the_card_draws_a_section_box_s_caps"}
     steps:
       - uses: actions/checkout@v4
-        with: {persist-credentials: false, fetch-depth: 0}
+        with: {persist-credentials: false}
       - name: Room
+        env:
+          CARD: ${{ matrix.card }}
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
           sudo fallocate -l 16G /swap-build && sudo chmod 600 /swap-build && sudo mkswap /swap-build && sudo swapon /swap-build
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev libx11-dev libxrandr-dev libxi-dev libgl1-mesa-dev mesa-vulkan-drivers libvulkan1 libegl1 libgl1-mesa-dri
-          rustup update stable --no-self-update && rustup default stable && rustup component add rustfmt clippy && rustup target add wasm32-unknown-unknown
-      - if: matrix.run
-        run: ${{ matrix.run }}
-      - if: matrix.pictures
-        env:
-          WHICH: ${{ matrix.pictures }}
-        run: |
-          cp .github/qa/scene.js /tmp/scene.js
-          if [ "$WHICH" = before ]; then git fetch -q https://github.com/IPedrax/bimcraft "$MAIN" && git checkout -q "$MAIN"; fi
-          git rev-parse HEAD
-          mkdir -p "$RUNNER_TEMP/results" && node /tmp/scene.js "$RUNNER_TEMP/results/$WHICH" > /tmp/scene.txt
-          cargo run --locked --config ci/fast-build.toml -p bimcraft-cli -- run --script /tmp/scene.txt
-      - uses: actions/upload-artifact@v4
-        if: matrix.pictures
-        with: {name: "pictures-${{ matrix.pictures }}", path: "${{ runner.temp }}/results/", retention-days: 10}
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxrandr-dev libxi-dev libgl1-mesa-dev $CARD
+          rustup update stable --no-self-update && rustup default stable && rustup target add wasm32-unknown-unknown
+      - run: cargo build --manifest-path crates/plugin/tests/sample-plugin/Cargo.toml --target wasm32-unknown-unknown --release
+      - run: ${{ matrix.run }}
