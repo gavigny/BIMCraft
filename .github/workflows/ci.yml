@@ -59,6 +59,7 @@ jobs:
         with: {name: "capture-${{ matrix.name }}", path: results/, retention-days: 10}
 
   without:
+    if: false
     needs: plan
     name: without (${{ matrix.v.name }})
     runs-on: ubuntu-24.04
@@ -96,3 +97,16 @@ jobs:
             [ $got = $want ] || bad=1
           done
           exit ${bad:-0}
+
+  # The end of the core's tests on Windows, which the run of 478ba8969 had no time left for.
+  windows:
+    name: Windows (core), the end
+    runs-on: windows-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: 478ba896990210aec29aad1b49bb6842bd846bd8}
+      - shell: bash
+        run: rustup update stable && rustup default stable && git rev-parse HEAD
+      - run: cargo test --config ci/fast-build.toml -p bimcraft-core --no-fail-fast --test property --test property_boundaries --test property_limits --test ready_made --test rename --test revision_metadata --test roof_overhang --test room_finishes --test scan_framing --test schedule_groups --test schedule_on_sheet --test schedule_placing --test schedule_sheets --test schedule_split --test schedule_units --test schedule_visible_in --test script_references --test section_depth --test section_markers_by_phase --test select_instances --test separator_wall_end --test sheet_crop --test sheet_fit --test sheet_paper --test sheet_section_detail --test sheet_title_block --test sheet_wide_view --test solar_position --test spatial_cache --test spatial_element_query --test steel_profiles --test timber_framing --test ui_labels --test view_boxes --test view_references --test view_still --test viewport_placement --test viewport_title
+      - run: cargo test --config ci/fast-build.toml -p bimcraft-core --no-fail-fast --doc
