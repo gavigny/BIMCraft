@@ -1,2 +1,0 @@
-[{"name": "sheet.rs as it was", "edit": "git checkout $BASE -- crates/core/src/sheet.rs", "target": "--test sheet_crop",
-  "tests": "what_a_drafting_view_leaves_blank a_turned_drafting_views_paper +a_table_keeps_its_paper"}]

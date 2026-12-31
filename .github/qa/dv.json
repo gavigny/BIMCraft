@@ -1,0 +1,18 @@
+[
+{"name": "dv13 sheet.rs as it was", "ref": "fix/view-margin-hides-neighbour", "edit": "git checkout a8fe4fe8f -- crates/core/src/sheet.rs", "target": "--test sheet_crop",
+  "tests": "what_a_drafting_view_leaves_blank a_turned_drafting_views_paper +a_table_keeps_its_paper"},
+{"name": "dv08 list held to 10,000 and no cancel", "ref": "fix/insert-large-selections", "edit": "sed -i 's/ids_param_with_limit(c, &other, p, usize::MAX)/ids_param(c, \\&other, p)/' crates/core/src/commands.rs; sed -i '/^            p.check()?;$/d' crates/core/src/insert.rs", "target": "--lib",
+  "tests": "a_selection_of_more_than_ten_thousand a_large_insert_that_fails"},
+{"name": "dv11 sections only", "ref": "feat/detail-numbers-any-view", "edit": "sed -i 's/if !crate::sheet::has_view_title(self, v.view) {/if !matches!(self.elements.get(v.view), Some(Element::Section(_))) {/' crates/core/src/model.rs", "target": "--test view_references",
+  "tests": "a_drafting_views_number_on_its_sheet a_callouts_mark_prints a_schedule_has_no_number"},
+{"name": "dv11 bare callouts, schedule keeps", "ref": "feat/detail-numbers-any-view", "edit": "sed -i 's/if let Some(reference) = v.target.or_else(|| m.elements.guid(id)).and_then(|view| sheet_reference(m, view)) {/if let Some(reference) = None::<String> {/' crates/core/src/render.rs; sed -i 's/_ => number.filter(|_| sheet::has_view_title(m, with)),/_ => number,/' crates/core/src/commands.rs", "target": "--test view_references",
+  "tests": "+a_drafting_views_number_on_its_sheet a_callouts_mark_prints a_schedule_has_no_number"},
+{"name": "dv11 callouts not drawn again", "ref": "feat/detail-numbers-any-view", "edit": "sed -i 's/Some(Element::Section(_) | Element::DetailView(_)));/Some(Element::Section(_)));/' crates/core/src/render/again.rs", "target": "--lib",
+  "tests": "a_plan_drawn_again_letters_the_sheet_a_callouts_view_went_on +a_plan_drawn_again_letters_the_sheet_a_section_went_on"},
+{"name": "dv11 no field", "ref": "feat/detail-numbers-any-view", "package": "bimcraft-ui-egui", "edit": "git checkout a8fe4fe8f -- crates/ui-egui/src/properties.rs", "target": "--lib",
+  "tests": "a_viewports_detail_number_is_edited"},
+{"name": "dv07 joined without care", "ref": "feat/family-symbols-join", "edit": "f=crates/core/src/family/join.rs; sed -i 's/ || measured.contains(&y.guid)//; s/^        half <= SHARPEST.*CORNER$/        half >= 0.0/; s/!same(\\*j)).unwrap_or/!same(*j) \\&\\& false).unwrap_or/' $f; sed -i 's/patches.symbols_joined = f.join_lines(None, &s.model).gone.len();/patches.symbols_joined = 0;/' crates/core/src/commands.rs", "target": "--lib",
+  "tests": "+lines_that_meet_become_one +a_long_run_is_made a_line_something_holds a_corner_is_joined a_line_does_not_go_under the_family_command_joins a_drawing_of_many_short_lines"},
+{"name": "dv07 no button", "ref": "feat/family-symbols-join", "package": "bimcraft-ui-egui", "edit": "git checkout a8fe4fe8f -- crates/ui-egui/src/editor/document.rs crates/ui-egui/src/editor/linework.rs", "target": "--lib",
+  "tests": "the_lines_selected_that_meet the_headings_menu_joins"}
+]
