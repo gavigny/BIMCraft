@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: qa-dv-captures
+  group: qa-dv-captures-2
   cancel-in-progress: true
 env:
   CARGO_INCREMENTAL: 0
@@ -32,8 +32,6 @@ jobs:
       matrix:
         include:
           - {name: before, ref: a8fe4fe8faab19ce33f98b0002a38004ab3d821c, tests: dv}
-          - {name: dv13, ref: fix/view-margin-hides-neighbour, tests: dv13}
-          - {name: dv08, ref: fix/insert-large-selections, tests: dv08}
           - {name: dv11, ref: feat/detail-numbers-any-view, tests: dv11}
           - {name: dv07, ref: feat/family-symbols-join, tests: dv07}
     steps:

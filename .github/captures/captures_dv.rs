@@ -22,7 +22,7 @@ fn id(v: &Value) -> u64 {
     v["id"].as_u64().or_else(|| v["ids"][0].as_u64()).unwrap()
 }
 
-fn sharp(mut s: Session) -> Harness<'static, BimApp> {
+fn sharp(mut s: Session, size: [f32; 2]) -> Harness<'static, BimApp> {
     bimcraft_core::sheet::kept::HELD.store(true, std::sync::atomic::Ordering::Relaxed);
     s.mark_saved();
     let mut app = BimApp::new(s);
@@ -30,7 +30,7 @@ fn sharp(mut s: Session) -> Harness<'static, BimApp> {
     let mut h = Harness::builder()
         .with_accessibility_check(false)
         .allow_missing_glyphs()
-        .with_size([1360.0, 850.0])
+        .with_size(size)
         .with_pixels_per_point(2.0)
         .with_max_steps(32)
         .with_step_dt(0.25)
@@ -85,12 +85,11 @@ fn dv11() {
     let mut s = Session::new();
     run(&mut s, "line_style", json!({"name": "Example", "pen": 6}));
     let eave = [
-        [[-300., 0.], [300., 0.]],
-        [[-300., 0.], [-300., -180.]],
-        [[-300., -180.], [-200., -180.]],
-        [[-200., -180.], [-200., -60.]],
-        [[-200., -60.], [300., 140.]],
-        [[300., 0.], [300., 140.]],
+        [[0., -200.], [0., 40.]],
+        [[100., -200.], [100., 80.]],
+        [[-250., -60.], [300., 160.]],
+        [[-250., -20.], [300., 200.]],
+        [[-250., -60.], [-250., -20.]],
     ];
     let sill = [
         [[-200., -200.], [-200., 40.]],
@@ -126,7 +125,7 @@ fn dv11() {
         json!({"view": "Level 1", "format": "png", "path": folder().join("dv11-plan.png"), "overwrite": true, "page": {"dpi": 300}}),
     );
     let sheet = s.model.sheet_numbered("A301").unwrap();
-    let mut h = sharp(s);
+    let mut h = sharp(s, [1360.0, 850.0]);
     h.state_mut().open_sheet(Sheet::Paper(sheet));
     h.run();
     h.state_mut().selection = vec![ports[0]];
@@ -152,7 +151,7 @@ fn dv07() {
         json!({"line": [[8.0 * a.cos(), 8.0 * a.sin()], [18.0 * a.cos(), 18.0 * a.sin()]]})
     }));
     run(&mut s, "family", json!({"name": "Rosette", "category": "annotation", "types": {"A": {}}, "symbols": lines}));
-    let mut h = sharp(s);
+    let mut h = sharp(s, [1700.0, 900.0]);
     h.state_mut().edit_family("Rosette");
     h.run();
     let all: Vec<Picked> = (0..250).map(Picked::Symbol).collect();
