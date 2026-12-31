@@ -1,25 +1,30 @@
 [
  {
-  "name": "dv11 number cleared (kept as it is)",
+  "name": "dv11 as it is",
   "ref": "feat/detail-numbers-any-view",
-  "package": "bimcraft-ui-egui",
-  "target": "--lib",
+  "target": "--test view_references --test view_boxes",
   "edit": "echo >> README.md",
-  "tests": "+a_viewports_detail_number_is_edited"
+  "tests": "+a_callouts_mark_prints +a_schedule_has_no_number +a_callouts_reference_moves_the_frame +a_drafting_views_number_on_its_sheet +an_edit_inside_asks_no_view +the_frames_are_the_models"
  },
  {
-  "name": "dv11 blank does not clear",
+  "name": "dv11 bare callouts, schedule keeps",
   "ref": "feat/detail-numbers-any-view",
-  "package": "bimcraft-ui-egui",
-  "target": "--lib",
-  "edit": "sed -i 's/\"\" => change = Some((\"detail_number\", Value::Null)),/\"\" => {}/' crates/ui-egui/src/properties.rs",
-  "tests": "a_viewports_detail_number_is_edited"
+  "target": "--test view_references",
+  "edit": "sed -i 's/if let Some(reference) = v.target.or_else(|| m.elements.guid(id)).and_then(|view| sheet_reference(m, view)) {/if let Some(reference) = None::<String> {/' crates/core/src/render.rs; sed -i 's/_ => number.filter(|_| sheet::has_view_title(m, with)),/_ => number,/' crates/core/src/commands.rs",
+  "tests": "a_callouts_mark_prints a_schedule_has_no_number"
  },
  {
-  "name": "dv07 corner held in one type alone",
-  "ref": "feat/family-symbols-join",
-  "target": "--lib",
-  "edit": "sed -i 's/types.iter().all(holds)/types.iter().any(holds)/' crates/core/src/family/join.rs",
-  "tests": "formulas_join_where +a_corner_is_joined"
+  "name": "dv11 frame not asked again",
+  "ref": "feat/detail-numbers-any-view",
+  "target": "--test view_boxes",
+  "edit": "sed -i 's/Element::Viewport(v) => Some(Reach { alone: render::callouts_extent(m, v.view), ..Reach::default() }),/Element::Viewport(_) => Some(Reach::default()),/' crates/core/src/sheet/kept.rs",
+  "tests": "a_callouts_reference_moves_the_frame +an_edit_inside_asks_no_view"
+ },
+ {
+  "name": "dv11 callouts counted in every plan",
+  "ref": "feat/detail-numbers-any-view",
+  "target": "--test view_boxes",
+  "edit": "sed -i 's/r.alone.iter().filter(|(plan, _)| \\*plan == view)/r.alone.iter()/; ' crates/core/src/sheet/kept.rs; sed -i '/a view moved on its sheet moves no plan/d' crates/core/tests/view_boxes.rs",
+  "tests": "a_callouts_reference_moves_the_frame"
  }
 ]
