@@ -135,7 +135,6 @@ fn reach(m: &Model, id: Id) -> Option<Reach> {
         | Element::ProjectInfo(_) => Some(Reach::default()),
         // But for what the callouts that open the view it places print of it: its number, and its sheet's.
         Element::Viewport(v) => Some(Reach { alone: render::callouts_extent(m, v.view), ..Reach::default() }),
-        Element::Text(n) => flat([Some(n.at), n.leader].into_iter().flatten().collect()),
         Element::Text(n) => flat(std::iter::once(n.at).chain(n.leader_points()).collect()),
         Element::Dimension(d) => flat(vec![d.at]),
         Element::Tag(t) => flat(m.tag_points(t)),
