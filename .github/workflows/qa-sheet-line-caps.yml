@@ -1,0 +1,32 @@
+# On this branch alone, never part of a pull request: the core's test files on Windows that ci.yml's job had no time left for.
+name: Line caps on sheets, Windows
+on:
+  push:
+    branches: [qa/sheet-line-caps-windows]
+permissions:
+  contents: read
+concurrency:
+  group: qa-sheet-line-caps-windows
+  cancel-in-progress: true
+env:
+  CARGO_INCREMENTAL: 0
+jobs:
+  run:
+    if: github.repository == 'gavigny/BIMCraft'
+    name: ${{ matrix.name }}
+    runs-on: windows-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: test files, args: "--test *"}
+          - {name: doc tests, args: "--doc"}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - shell: bash
+        run: |
+          set -f
+          rustup update stable --no-self-update && rustup default stable
+          cargo test --locked --no-fail-fast --config ci/fast-build.toml -p bimcraft-core ${{ matrix.args }}
