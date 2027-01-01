@@ -7934,6 +7934,7 @@ fn a_file_of_a_format_past_this_one_is_refused_as_newer() {
     // 76 is a text note's list of leaders, each with an optional elbow.
     // 76 is framing systems of beams, and a framing system's level.
     // 77 adds the structural flag to individual walls.
+    // 76 is a number on its sheet for any view with a title.
     assert_eq!(FORMAT, 77);
     let mut s = Session::new();
     house(&mut s);
