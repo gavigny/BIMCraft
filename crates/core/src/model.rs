@@ -767,33 +767,26 @@ pub const MAX_SLOPE: f64 = 75.0;
 /// `members` then beams, and has a `level` and an `offset`; a direction may be degrees. A build that reads up to 75 would refuse
 /// a system whose member is a beam. A file of 75 holds none and needs no step.
 ///
-///
-/// 77: a wall can be structural. Earlier readers would discard the flag on save.
-///
-///
 /// 76: any view with a title on its sheet may have a number there (`Viewport::detail_number`), as only a section could; a
 /// build that reads up to 75 refuses the project. A file of 75 needs no step: what numbers it holds are sections'.
-///
-///
-/// 77: a roof may join a roof that already joins another. Earlier builds reject such chains during model
-/// validation. The format number lets them report that the project needs a newer BIMCraft. Older roofs
-/// use the same `join` field and need no migration.
-///
 ///
 /// 76: a dimension may measure to the lines of an isolated or a strip footing. A build that reads up to 75 would refuse the file, as
 /// it knows none of them. A file of 75 holds none and needs no step.
 ///
-///
 /// 76: a tag may be in a plan of another level than its host's (`Tag::view`), a level named for its own plan: what stands through
 /// several storeys is tagged in each. A build that reads up to 75 would refuse the file. A file of 75 holds none and needs no step.
-///
 ///
 /// 76: a view may draw a grid's head at one end of its line or at neither (`Override::heads`), by grid or for all of them; a
 /// build that reads up to 75 would draw both, and lose the choice on save. A file of 75 holds none and needs no step.
 ///
-///
 /// 76: tags and tag types for materialized framing members. A build through 75 rejects their host or category.
 /// A file of 75 has none and needs no step.
+///
+/// 77: a wall can be structural. Earlier readers would discard the flag on save.
+///
+/// 77: a roof may join a roof that already joins another. Earlier builds reject such chains during model
+/// validation. The format number lets them report that the project needs a newer BIMCraft. Older roofs
+/// use the same `join` field and need no migration.
 pub const FORMAT: u32 = 77;
 /// The most a newel at a landing runs down below it, mm.
 pub const MAX_LANDING_DROP: f64 = 3000.0;

@@ -7978,13 +7978,13 @@ fn a_file_of_a_format_past_this_one_is_refused_as_newer() {
     // 75 is compositions of ceilings by phase.
     // 76 is a text note's list of leaders, each with an optional elbow.
     // 76 is framing systems of beams, and a framing system's level.
-    // 77 adds the structural flag to individual walls.
     // 76 is a number on its sheet for any view with a title.
-    // 77 allows a roof to join one that has a host of its own.
     // 76 is dimensions to the lines of footings.
     // 76 is tags in the plans of other levels than their hosts'.
     // 76 is the ends of its line a view draws a grid's head at.
     // 76 lets tags name materialized framing members.
+    // 77 adds the structural flag to individual walls.
+    // 77 allows a roof to join one that has a host of its own.
     assert_eq!(FORMAT, 77);
     let mut s = Session::new();
     house(&mut s);

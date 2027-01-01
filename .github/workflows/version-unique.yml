@@ -76,9 +76,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: format and clippy, run: "cargo fmt --check && cargo i18n check && cargo clippy --workspace --all-targets -- -D warnings"}
-          - {name: core, run: "cargo test -p bimcraft-core --no-fail-fast --config ci/fast-build.toml $SLOW_TESTS"}
-          - {name: the rest, wasm: true, run: "cargo test --workspace --exclude bimcraft-core --no-fail-fast --config ci/fast-build.toml"}
+          - {name: format and catalogs, run: "cargo fmt --check && cargo i18n check"}
+          - {name: clippy, run: "cargo clippy --workspace --all-targets --keep-going -- -D warnings"}
+          - {name: core unit tests, run: "cargo test -p bimcraft-core --lib --no-fail-fast --config ci/fast-build.toml $SLOW_TESTS"}
+          - {name: core test files, run: "cargo test -p bimcraft-core --test '*' --no-fail-fast --config ci/fast-build.toml && cargo test -p bimcraft-core --doc --config ci/fast-build.toml"}
+          - {name: desktop, wasm: true, run: "cargo test -p bimcraft-ui-egui --no-fail-fast --config ci/fast-build.toml"}
+          - {name: the rest, wasm: true, run: "cargo test --workspace --exclude bimcraft-core --exclude bimcraft-ui-egui --no-fail-fast --config ci/fast-build.toml"}
           - {name: hostile sweep 0, shard: 0/4, run: "cargo test --no-fail-fast --config ci/fast-build.toml -p bimcraft-core --lib -- hostile_params_never_panic_or_break_the_model"}
           - {name: hostile sweep 1, shard: 1/4, run: "cargo test --no-fail-fast --config ci/fast-build.toml -p bimcraft-core --lib -- hostile_params_never_panic_or_break_the_model"}
           - {name: hostile sweep 2, shard: 2/4, run: "cargo test --no-fail-fast --config ci/fast-build.toml -p bimcraft-core --lib -- hostile_params_never_panic_or_break_the_model"}
