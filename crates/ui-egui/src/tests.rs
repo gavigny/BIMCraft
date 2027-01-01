@@ -9164,6 +9164,7 @@ mod tag_types;
 mod templates;
 mod texttypes;
 mod themes;
+mod title_block_labels;
 mod title_block_sheets;
 mod titlebar;
 mod tool_views;
