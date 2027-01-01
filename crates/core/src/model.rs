@@ -766,7 +766,10 @@ pub const MAX_SLOPE: f64 = 75.0;
 /// 76: a framing system may lay beams of a beam type (`beam_type`, `layout`, `start` and `end` on its type and its rule), its
 /// `members` then beams, and has a `level` and an `offset`; a direction may be degrees. A build that reads up to 75 would refuse
 /// a system whose member is a beam. A file of 75 holds none and needs no step.
-pub const FORMAT: u32 = 76;
+///
+///
+/// 77: a wall can be structural. Earlier readers would discard the flag on save.
+pub const FORMAT: u32 = 77;
 /// The most a newel at a landing runs down below it, mm.
 pub const MAX_LANDING_DROP: f64 = 3000.0;
 /// How far past the model a level reaches without an extent of its own, mm.
@@ -1288,6 +1291,9 @@ pub struct Wall {
     /// runs past.
     #[serde(default = "yes", skip_serializing_if = "is_yes")]
     pub room_bounding: bool,
+    /// Whether this wall carries load, independently of the layers of its type.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub structural: bool,
     /// How this wall measures a room when the project measures rooms by wall; none: follow
     /// [`Model::room_area_default`]. Ignored while the project measures rooms uniformly.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -12385,7 +12391,21 @@ impl Model {
             }
         }
         // To 59: a nested entry without `cut_host` defaults to false. No geometry needs converting.
+        // Before 77, IFC wall loads lived only in a mapped Yes/No project parameter.
+        if self.before(77) && self.wall_load_parameter() {
+            for (_, e) in self.elements.iter_mut() {
+                if let Element::Wall(w) = e {
+                    w.structural = w.params.get("LoadBearing").and_then(serde_json::Value::as_bool).unwrap_or(false);
+                }
+            }
+        }
         self.format = FORMAT;
+    }
+
+    pub(crate) fn wall_load_parameter(&self) -> bool {
+        self.parameters.get("LoadBearing").is_some_and(|p| {
+            p.scope == Scope::Instance && p.kind == ParameterKind::YesNo && p.sets.get("wall").is_some_and(|s| s == "Pset_WallCommon")
+        })
     }
 
     /// The room type that is as type `like` and fills its rooms in `colour` on plans: one the project has, or one made,
@@ -23382,6 +23402,7 @@ mod tests {
             attach_top: None,
             attach_base: None,
             room_bounding: true,
+            structural: false,
             room_area: None,
             join: true,
             joined_by: Vec::new(),

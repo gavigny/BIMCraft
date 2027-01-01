@@ -70598,3 +70598,11 @@ msgstr "Configurações para:"
 #: crates/ui-egui/src/framing_ui.rs:188
 msgid "The project has no beam type to lay"
 msgstr "O projeto não tem nenhum tipo de viga para colocar"
+
+#: crates/ui-egui/src/structure.rs:106
+msgid "Wall: Structural"
+msgstr "Parede estrutural"
+
+#: crates/ui-egui/src/structure.rs:105
+msgid "Wall: Structural: draw walls with the Structural property checked"
+msgstr "Desenhar paredes com a propriedade Estrutural marcada"

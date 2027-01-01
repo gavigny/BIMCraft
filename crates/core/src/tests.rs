@@ -7932,7 +7932,8 @@ fn a_file_of_a_format_past_this_one_is_refused_as_newer() {
     // 75 is compositions of ceilings by phase.
     // 76 is a text note's list of leaders, each with an optional elbow.
     // 76 is framing systems of beams, and a framing system's level.
-    assert_eq!(FORMAT, 76);
+    // 77 adds the structural flag to individual walls.
+    assert_eq!(FORMAT, 77);
     let mut s = Session::new();
     house(&mut s);
     let v = serde_json::to_value(&*s.model).unwrap();

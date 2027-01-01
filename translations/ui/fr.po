@@ -70635,3 +70635,11 @@ msgstr "Cela fait {} symboles, et les plans d'une famille en dessinent {} au plu
 #: crates/ui-egui/src/editor/document.rs:2169
 msgid "{} ({} of {})"
 msgstr "{} ({} sur {})"
+
+#: crates/ui-egui/src/structure.rs:106
+msgid "Wall: Structural"
+msgstr "Mur structurel"
+
+#: crates/ui-egui/src/structure.rs:105
+msgid "Wall: Structural: draw walls with the Structural property checked"
+msgstr "Dessiner des murs avec la case « Structurel » cochée"
