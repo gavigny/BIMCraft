@@ -70671,3 +70671,11 @@ msgstr "Sur cette feuille seulement"
 #: crates/ui-egui/src/title_block_labels.rs:68
 msgid "On this title block only"
 msgstr "Sur ce cartouche seulement"
+
+#: crates/ui-egui/src/lib.rs:5961
+msgid "A chain can have at most 32 roof joins. Choose another roof."
+msgstr "Une chaîne peut compter au maximum 32 raccords de toiture. Choisissez un autre toit."
+
+#: crates/ui-egui/src/lib.rs:2925
+msgid "That roof already runs into the selected roof, directly or through other roofs. Choose another roof."
+msgstr "Ce toit rejoint déjà le toit sélectionné, directement ou par l’intermédiaire d’autres toits. Choisissez un autre toit."
