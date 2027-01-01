@@ -699,6 +699,38 @@ pub struct Override {
     /// How a point cloud's points are coloured: by their own colours, their height or their intensity (Revit's Color Mode).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scan: Option<ScanColour>,
+    /// The ends of a grid's line the view draws its head at; none, both, as its type draws them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub heads: Option<GridHeads>,
+}
+
+/// The ends of a grid's line a view draws its head at: the start and the end it was drawn from and to in a plan, its foot and
+/// its top in a section or an elevation. What a head is stays its type's ([`crate::grids::GridSymbol`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GridHeads {
+    Start,
+    End,
+    #[default]
+    Both,
+    None,
+}
+
+impl GridHeads {
+    /// The one with a head at the start, at the end, at both or at neither.
+    pub fn of([start, end]: [bool; 2]) -> GridHeads {
+        match (start, end) {
+            (true, true) => GridHeads::Both,
+            (true, false) => GridHeads::Start,
+            (false, true) => GridHeads::End,
+            (false, false) => GridHeads::None,
+        }
+    }
+
+    /// Whether the start and the end have a head.
+    pub fn ends(self) -> [bool; 2] {
+        [matches!(self, GridHeads::Start | GridHeads::Both), matches!(self, GridHeads::End | GridHeads::Both)]
+    }
 }
 
 /// What a view colours a point cloud's points by: their own colours (`normal`), their height (`elevation`, through
@@ -794,6 +826,7 @@ impl Override {
             transparency: if self.transparency > 0 { self.transparency } else { base.transparency },
             shown: self.shown || base.shown,
             scan: self.scan.or(base.scan),
+            heads: self.heads.or(base.heads),
         }
     }
 
@@ -836,6 +869,8 @@ struct AppliedJson {
     transparency: u8,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     scan: Option<ScanColour>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    heads: Option<GridHeads>,
 }
 
 impl From<AppliedJson> for Applied {
@@ -848,6 +883,7 @@ impl From<AppliedJson> for Applied {
             transparency: a.transparency,
             shown: false,
             scan: a.scan,
+            heads: a.heads,
         };
         Applied { filter: a.filter, over }
     }
@@ -855,8 +891,8 @@ impl From<AppliedJson> for Applied {
 
 impl From<Applied> for AppliedJson {
     fn from(a: Applied) -> AppliedJson {
-        let Override { hidden, projection, cut, halftone, transparency, scan, .. } = a.over;
-        AppliedJson { filter: a.filter, hidden, projection, cut, halftone, transparency, scan }
+        let Override { hidden, projection, cut, halftone, transparency, scan, heads, .. } = a.over;
+        AppliedJson { filter: a.filter, hidden, projection, cut, halftone, transparency, scan, heads }
     }
 }
 
@@ -1141,9 +1177,15 @@ impl Graphics {
                 ));
             }
             o.check(&format!("category `{c}`"))?;
+            if o.heads.is_some() && c != "grid" {
+                return Err(format!("category `{c}`: `heads` says which ends of a grid's line have a head, so only `grid` takes it"));
+            }
         }
         for (id, o) in &self.elements {
             o.check(&format!("element {id}"))?;
+            if o.heads.is_some() && m.elements.get(*id).is_some_and(|e| !matches!(e, Element::Grid(_))) {
+                return Err(format!("element {}: `heads` says which ends of a grid's line have a head, and it isn't a grid", m.shown(*id)));
+            }
         }
         if self.linework.len() > MAX_LINEWORK {
             return Err(format!(
@@ -1186,6 +1228,9 @@ impl Graphics {
                 return Err(format!("filter `{}` is applied twice", a.filter));
             }
             a.over.check(&format!("filter `{}`", a.filter))?;
+            if a.over.heads.is_some() && m.view_filters.get(&a.filter).is_some_and(|f| !f.categories.iter().any(|c| c == "grid")) {
+                return Err(format!("filter `{}`: `heads` says which ends of a grid's line have a head, and it picks no grids", a.filter));
+            }
         }
         if let Some(t) = &self.template
             && !m.view_templates.contains_key(t)
@@ -2336,6 +2381,11 @@ impl Look {
         self.over(id).map_or(0, |o| o.transparency)
     }
 
+    /// Whether grid `id` has a head at the start of its line and at its end, where its type draws one.
+    pub fn grid_heads(&self, id: Id) -> [bool; 2] {
+        self.over(id).and_then(|o| o.heads).unwrap_or_default().ends()
+    }
+
     /// How far its halftone lies toward the paper.
     pub fn fade(&self) -> Fade {
         self.fade
@@ -2452,6 +2502,16 @@ struct Into<'a> {
     paint: &'a mut BTreeMap<Id, Override>,
     sub_paint: &'a mut BTreeMap<(Id, &'static str), Override>,
     plain: &'a mut BTreeSet<Id>,
+}
+
+/// What `heads` of grid `id`'s own override in `view` shows its head at `ends` and no more: none where the view's filters and
+/// categories say so already, so the grid goes on following them.
+pub fn grid_heads_patch(m: &Model, view: impl Key, id: Id, ends: [bool; 2]) -> Option<GridHeads> {
+    let mut without = graphics_of(m, view).cloned().unwrap_or_default();
+    if let Some(own) = m.elements.guid(id).and_then(|k| without.elements.get_mut(&k)) {
+        own.heads = None;
+    }
+    (Look::with(m, &without).grid_heads(id) != ends).then_some(GridHeads::of(ends))
 }
 
 /// What a look of a model through resolved graphics `g` asks of every element alike: the phase it shows, its phase filter,
