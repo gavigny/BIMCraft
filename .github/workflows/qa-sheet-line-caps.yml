@@ -1,0 +1,55 @@
+# On this branch alone, never part of a pull request: the new test, that it fails without the fix, and pictures of main and of the branch.
+name: Line caps on sheets, test and pictures
+on:
+  push:
+    branches: [qa/sheet-line-caps-pics]
+permissions:
+  contents: read
+concurrency:
+  group: qa-sheet-line-caps
+  cancel-in-progress: true
+env:
+  CARGO_INCREMENTAL: 0
+  BASE: e54b087bd887a9e5f61166cfadf2308f4af736ce
+jobs:
+  run:
+    if: github.repository == 'gavigny/BIMCraft'
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: new test}
+          - {name: fails without the fix}
+          - {name: picture}
+          - {name: picture on main}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false, fetch-depth: 10}
+      - name: Room
+        run: |
+          sudo fallocate -l 16G /swap-build && sudo chmod 600 /swap-build && sudo mkswap /swap-build && sudo swapon /swap-build
+          rustup update stable --no-self-update && rustup default stable
+      - name: New test
+        if: matrix.name == 'new test'
+        run: cargo test --locked --config ci/fast-build.toml -p bimcraft-core --lib -- a_placed_views_lines_keep_the_end_caps_of_their_styles sheet::tests
+      - name: Without the fix
+        if: matrix.name == 'fails without the fix'
+        run: |
+          sed -i 's/let was = std::mem::replace(&mut self.cap, cap);/let _ = cap; let was = self.cap;/' crates/core/src/render.rs
+          test -n "$(git diff --stat)"
+          cargo test --locked --config ci/fast-build.toml -p bimcraft-core --lib --no-run
+          if cargo test --locked --config ci/fast-build.toml -p bimcraft-core --lib -- a_placed_views_lines_keep_the_end_caps_of_their_styles; then echo 'it passes without the fix'; exit 1; fi
+      - name: Picture
+        if: startsWith(matrix.name, 'picture')
+        run: |
+          cp .github/qa/caps.txt /tmp/caps.txt
+          if [ "${{ matrix.name }}" = "picture on main" ]; then git checkout -q "$BASE"; fi
+          git log -1 --oneline
+          cargo build --locked --config ci/fast-build.toml -p bimcraft-cli
+          mkdir results && cd results && ../target/debug/bimcraft-cli run --script /tmp/caps.txt
+      - uses: actions/upload-artifact@v4
+        if: startsWith(matrix.name, 'picture')
+        with: {name: "${{ matrix.name }}", path: results/, retention-days: 10}
