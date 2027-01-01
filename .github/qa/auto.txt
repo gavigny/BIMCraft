@@ -1,0 +1,2 @@
+render {"view":"S-1","path":"automatic.pdf"}
+render {"view":"S-1","path":"automatic.png"}

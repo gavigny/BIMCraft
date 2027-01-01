@@ -1,0 +1,8 @@
+line_pattern {"name":"Short hidden","segments":[{"dash":0.75},{"space":0.68}]}
+line_style {"name":"Supports below","pen":3,"color":[0,61,155],"pattern":"Short hidden","cap":"butt"}
+template {"name":"Structure","kind":"plan","scale":64,"discipline":"structural","hidden_line_style":"Supports below"}
+graphics {"view":"Level 2","template":"Structure"}
+render {"view":"S-1","path":"styled.pdf"}
+render {"view":"S-1","path":"styled.png"}
+template {"name":"Structure","hidden_line_style":null}
+render {"view":"S-1","path":"again.png"}
