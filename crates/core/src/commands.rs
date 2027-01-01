@@ -4307,11 +4307,11 @@ pub static ALL: &[Command] = &[
         ui_msg!("Project Parameters"),
         &[],
         "{name, kind?: text|number|integer|length|area|volume|angle|yesno|key|image, table?: the key table a `key` picks from, categories?: [wall|floor|ceiling|roof|door|window|room|\
-         column|component|stair|ramp|railing|railingrail|railingpost|railingbaluster|railingpanel|mass, …], sets?: {category: property set name|null}, classification?: {system, \
+         column|beam|framing|component|stair|ramp|railing|railingrail|railingpost|railingbaluster|railingpanel|mass, …], sets?: {category: property set name|null}, classification?: {system, \
          edition?}|null, rename?, delete?: true, description?, group?, read_only?: bool, scope?: instance|type, dictionary?: null, \
          vary_by_group?: bool} a project parameter, as Revit's Manage > Project Parameters makes one: a value of its kind each element of its \
          categories may have of its own, set with `modify {id, params: {name: value}}`, or, `scope` type, each of their types, \
-         set with `type_parameter`. Rooms, stairs, ramps and masses have no types. Made a type parameter, its elements' values \
+         set with `type_parameter`. Use `framing` for individual framing members, which have no type. Structural Framing means `beam`, as in a parameter file. Made a type parameter, its elements' values \
          are wiped (answers `wiped`); made an instance parameter, each type's value is copied to its elements (`copied`). \
          (Lengths in mm, areas in m², volumes in m³, angles in degrees, yes or no as true or false, an image as a picture's id or name, or a file's bytes, `{name?, png: base64}`.) Off a category, that \
          category's elements lose their values of it; deleted, every element does; renamed, they follow it, as schedules, their \
@@ -6499,8 +6499,8 @@ pub static ALL: &[Command] = &[
          spec's `key` is unique within its system (or, with no system, within its manual group of the same host), and a member found \
          by key keeps its id and GUID while its geometry, section, role and material change; one not found is made. `system` names a \
          framing system, and the members join it; `host` names a wall, floor or roof (a system's own unless given); with neither, the \
-         members are free. `prune` (only with `system`) removes the system's members whose keys aren't in the list. Returns `system`, \
-         and the `created`, `updated` and `removed` counts, with `members` as {key, id, guid}",
+         members are free. Bind instance parameters to `framing`. Omit `params` to keep them. `prune` removes unlisted keys from `system` only. \
+         Returns `system`, the `created`, `updated` and `removed` counts, and `members` as {key, id, guid}",
         framing_members,
     ),
     edit(
@@ -28102,28 +28102,28 @@ fn apply_auto_members(m: &mut Model, system: Id, specs: Vec<FramingMember>) -> (
             existing.insert(mb.key.clone(), *id);
         }
     }
-    let keys: BTreeSet<String> = specs.iter().map(|s| s.key.clone()).collect();
+
     let (mut created, mut updated) = (0usize, 0usize);
-    for spec in specs {
-        match existing.get(&spec.key).copied() {
-            Some(id) => {
-                m.elements.insert(id, Element::FramingMember(spec));
-                updated += 1;
-            }
-            None => {
-                m.insert(Element::FramingMember(spec));
-                created += 1;
-            }
+    for mut spec in specs {
+        if let Some(id) = existing.remove(&spec.key)
+            && let Some(Element::FramingMember(old)) = m.elements.get_mut(id)
+        {
+            // The rule owns the geometry. The key identifies the member whose instance values survive regeneration.
+            spec.params = std::mem::take(&mut old.params);
+            *old = spec;
+            updated += 1;
+        } else {
+            m.insert(Element::FramingMember(spec));
+            created += 1;
         }
     }
-    let mut removed = 0usize;
-    for (key, id) in existing {
-        if !keys.contains(&key) {
-            let guid = m.guid(id);
-            m.pinned.remove(&guid);
-            m.elements.remove(id);
-            removed += 1;
-        }
+
+    // Only the old keys that no longer occur in the rule are left.
+    let removed = existing.len();
+    for id in existing.into_values() {
+        let guid = m.guid(id);
+        m.pinned.remove(&guid);
+        m.elements.remove(id);
     }
     let members = framing_system_members(m, guid);
     let guids: Vec<Guid> = members.iter().map(|id| m.guid(*id)).collect();
@@ -33064,6 +33064,7 @@ fn paint_faces(s: &mut Session, p: &Value) -> R {
 }
 
 pub(crate) fn parameter(s: &mut Session, p: &Value) -> R {
+    use crate::parameters::{BEAM_NOTE, binding_categories, binding_category, described};
     let c = "parameter";
     only(
         c,
@@ -33202,13 +33203,22 @@ pub(crate) fn parameter(s: &mut Session, p: &Value) -> R {
     if let Some(t) = string(c, p, "table")? {
         param.table = Some(t.trim().to_string());
     }
+    let mut beam_note = false;
+    let mut binding = |word: &str| {
+        let target = binding_category(word);
+        beam_note |= target == "beam" && category(word) != "beam";
+        target
+    };
     if let Some(v) = p.get("categories").filter(|v| !v.is_null()) {
-        let list: Vec<String> =
+        let mut list: Vec<String> =
             serde_json::from_value(v.clone()).map_err(|_| bad(c, format!("`categories` is a list of categories, not {v}")))?;
-        if let Some(k) = list.iter().find(|k| !PARAMETER_CATEGORIES.contains(&category(k).as_str())) {
-            return Err(bad(c, format!("`{k}` isn't a category it can be for; there are {}", PARAMETER_CATEGORIES.join(", "))));
+        for k in &mut list {
+            let target = binding(k);
+            if !PARAMETER_CATEGORIES.contains(&target.as_str()) {
+                return Err(bad(c, format!("`{k}` isn't a category it can be for; there are {}", binding_categories().join(", "))));
+            }
+            *k = target;
         }
-        let mut list: Vec<String> = list.iter().map(|k| category(k)).collect();
         list.sort();
         list.dedup();
         let gone: Vec<String> = param.categories.iter().filter(|k| !list.contains(k)).cloned().collect();
@@ -33248,12 +33258,13 @@ pub(crate) fn parameter(s: &mut Session, p: &Value) -> R {
             .filter(|o| o.len() <= PARAMETER_CATEGORIES.len())
             .ok_or_else(|| bad(c, format!("`sets` maps a category to the property set its values go in, not {v}")))?;
         for (k, set) in map {
+            let target = binding(k);
             match set {
                 Value::Null => {
-                    param.sets.remove(&category(k));
+                    param.sets.remove(&target);
                 }
                 Value::String(n) => {
-                    param.sets.insert(category(k), n.clone());
+                    param.sets.insert(target, n.clone());
                 }
                 _ => return Err(bad(c, format!("`sets`: {k}'s set is a name, or null, not {set}"))),
             }
@@ -33357,7 +33368,10 @@ pub(crate) fn parameter(s: &mut Session, p: &Value) -> R {
     }
     m.parameters.insert(name.clone(), param.clone());
     reply["name"] = json!(name);
-    reply["parameter"] = json!(param);
+    reply["parameter"] = described(&param);
+    if beam_note {
+        reply["notes"] = json!([BEAM_NOTE]);
+    }
     Ok(reply)
 }
 
