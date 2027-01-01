@@ -7983,6 +7983,7 @@ fn a_file_of_a_format_past_this_one_is_refused_as_newer() {
     // 77 allows a roof to join one that has a host of its own.
     // 76 is dimensions to the lines of footings.
     // 76 is tags in the plans of other levels than their hosts'.
+    // 76 is the ends of its line a view draws a grid's head at.
     assert_eq!(FORMAT, 77);
     let mut s = Session::new();
     house(&mut s);
