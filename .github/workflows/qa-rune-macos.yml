@@ -1,0 +1,69 @@
+name: Rune UI on macOS for structural walls
+on:
+  push:
+    branches: ['qa/structural-walls-rune-macos-aa90797']
+permissions:
+  contents: read
+env:
+  CARGO_TERM_COLOR: never
+jobs:
+  check:
+    name: Rune UI on macOS
+    runs-on: macos-15
+    timeout-minutes: 210
+    defaults:
+      run:
+        shell: bash
+        working-directory: crates/ui-rune
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: aa907975c728cce2a4a4a98dd9e28a76ed39a7d3
+          persist-credentials: false
+
+      # What Rune's README lists for a Linux build: the XKB and Wayland headers (winit's X11 and Wayland, layer-shell).
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxrandr-dev libxi-dev libxkbcommon-x11-0
+
+      # The toolchain Rune is built against: the one in crates/ui-rune/rust-toolchain.toml, which a bump changes in both places.
+      - name: Rust
+        run: rustup toolchain install 1.99.1 --profile minimal --component clippy --component rustfmt
+
+      # `key: rune` in each of the caches here: their keys are ci.yml's (`check` is a job of both) and the repository's 10 GB held Rune's
+      # next to the CI's. With it cache-cleanup.yml knows which are Rune's, and drops them first when the 10 GB run short.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: rune
+          workspaces: crates/ui-rune
+          save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/IPedrax-Test/Rune-GUI' }}
+
+      - name: Format
+        run: cargo fmt --check
+
+      - name: Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --locked
+
+      # The update gate (crates/update): an installed copy runs the new build with `--version` and refuses the update unless it prints
+      # exactly `bimcraft <the workspace's version>`, and that must come before any window. So must the refusal of a hand-over that is not
+      # one (`--finish-update` is how a Windows update installs: nothing may open a window for a junk one). `cargo test` has built the
+      # binary (the layout test is an integration test), with the features the tests use: running it from there costs no second build.
+      - name: Version line, and a junk update hand-over
+        timeout-minutes: 5
+        run: |
+          exe=target/debug/bimcraft
+          [ "$RUNNER_OS" != Windows ] || exe=$exe.exe
+          [ -x "$exe" ] || { echo "error: cargo test built no $exe" >&2; exit 1; }
+          want="bimcraft $(grep -m1 '^version' ../../Cargo.toml | cut -d'"' -f2)"
+          said="$("$exe" --version)"
+          echo "$said"
+          [ "$said" = "$want" ] || { echo "error: --version prints '$said', not '$want'" >&2; exit 1; }
+          if "$exe" --finish-update junk; then
+            echo "error: --finish-update junk succeeded" >&2
+            exit 1
+          fi
