@@ -1,0 +1,14 @@
+drafting_view {"name":"Ends","scale":10}
+line_pattern {"name":"Long","segments":[{"dash":6},{"space":4}]}
+line_style {"name":"Round","pen":14,"color":[25,25,25],"pattern":"Long","cap":"round"}
+line_style {"name":"Square","pen":14,"color":[25,25,25],"pattern":"Long","cap":"square"}
+line_style {"name":"Butt","pen":14,"color":[25,25,25],"pattern":"Long","cap":"butt"}
+line_style {"name":"Diamond","pen":14,"color":[25,25,25],"cap":"diamond"}
+detail_line {"view":"Ends","start":[0,450],"end":[460,450],"style":"Round"}
+detail_line {"view":"Ends","start":[0,300],"end":[460,300],"style":"Square"}
+detail_line {"view":"Ends","start":[0,150],"end":[460,150],"style":"Butt"}
+detail_line {"view":"Ends","start":[0,0],"end":[460,0],"style":"Diamond"}
+sheet {"number":"S-1","name":"Ends","title_block":"none"}
+place {"sheet":"S-1","view":"Ends","at":[150,150],"title_visible":false}
+render {"view":"S-1","path":"sheet.pdf"}
+render {"view":"S-1","path":"sheet.png"}
