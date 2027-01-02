@@ -1,0 +1,24 @@
+type {"category":"structuralcolumn","name":"Post","width":114.3,"depth":139.7}
+type {"category":"beam","name":"Joist","width":140,"depth":240}
+type {"category":"wall","name":"Thick","thickness":300}
+wall {"points":[[0,0],[3000,0]],"level":"Level 2","type":"Thick"}
+structural_column {"at":[700,0],"level":"Level 1","height":2600,"type":"Post"}
+structural_column {"at":[1700,-150],"level":"Level 1","height":2600,"type":"Post"}
+floor {"level":"Level 2","boundary":[[0,-2600],[3000,-2600],[3000,-900],[0,-900]],"openings":[[[1000,-2200],[1000,-1300],[2000,-1300],[2000,-2200]]]}
+beam {"points":[[-400,-1750],[3400,-1750]],"level":"Level 2","offset":-300,"type":"Joist"}
+modify {"id":100001,"view_range":{"cut":1200,"bottom":-700,"depth":-700}}
+scale {"view":"Level 2","scale":64}
+graphics {"view":"Level 2","discipline":"structural"}
+crop {"view":"Level 2","region":[[-500,-2750],[3500,400]],"annotation":false}
+sheet {"number":"S-1","name":"Plan","title_block":"none"}
+place {"sheet":"S-1","view":"Level 2","at":[150,150]}
+render {"view":"S-1","path":"automatic.pdf"}
+render {"view":"S-1","path":"automatic.png"}
+line_pattern {"name":"Short hidden","segments":[{"dash":0.75},{"space":0.68}]}
+line_style {"name":"Supports below","pen":3,"color":[0,61,155],"pattern":"Short hidden","cap":"butt"}
+template {"name":"Structure","kind":"plan","scale":64,"discipline":"structural","hidden_line_style":"Supports below"}
+graphics {"view":"Level 2","template":"Structure"}
+render {"view":"S-1","path":"styled.pdf"}
+render {"view":"S-1","path":"styled.png"}
+template {"name":"Structure","hidden_line_style":null}
+render {"view":"S-1","path":"again.png"}
